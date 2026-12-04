@@ -30,6 +30,9 @@ if (!fs.existsSync(path.join(root, mapFile))) throw new Error('Missing ' + mapFi
 const wrap = (file, name, what) => '<script>\n/* Football rivalries — ' + what + '. Generated from ' + file + ' by tools/build.js; do not edit by hand. */\n' +
   'const ' + name + ' = (function () {\n  const module = { exports: {} }, exports = module.exports;\n' + read(file).trim() + '\n  return module.exports;\n})();\n</script>';
 const mapScript = wrap(mapFile, 'MAP', 'country outlines for the Geography layout (Natural Earth, public domain)');
+const h2hFile = 'src/h2h.js';
+if (!fs.existsSync(path.join(root, h2hFile))) throw new Error('Missing ' + h2hFile);
+const h2hScript = wrap(h2hFile, 'H2H', 'head-to-head records (football-data.co.uk and martj42/international_results)');
 
 let html = read('src/template.html');
 for (const marker of ['<!--__DATA__-->', '<!--__APP__-->']) {
@@ -37,7 +40,7 @@ for (const marker of ['<!--__DATA__-->', '<!--__APP__-->']) {
 }
 html = html
   .replace('<!--__DATA__-->', () => dataScript)
-  .replace('<!--__APP__-->', () => flagsScript + '\n' + mapScript + '\n' + appScript)
+  .replace('<!--__APP__-->', () => flagsScript + '\n' + mapScript + '\n' + h2hScript + '\n' + appScript)
   .replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- Football rivalries — MIT Licence, see LICENSE. Built ' + new Date().toISOString().slice(0, 10) + ' from src/ by tools/build.js -->');
 
 if (/\b(?:src|href)\s*=\s*["']https?:/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, ''))) {

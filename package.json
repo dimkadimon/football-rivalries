@@ -8,6 +8,7 @@
     "validate": "node tools/validate-data.js",
     "build": "node tools/build.js",
     "map": "node tools/build-map.js",
+    "h2h": "node tools/build-h2h.js",
     "check": "node tools/validate-data.js && node tools/build.js",
     "test": "node tools/smoke-test.js"
   }

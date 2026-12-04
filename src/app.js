@@ -688,7 +688,49 @@
       '<div class="t-sub">' + badgeHtml(l.type) + (l.name ? '<span>' + esc(l.name) + '</span>' : '') + '</div>' +
       '<div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div>' +
       '<div class="t-score">Intensity ' + l.weight + ' / 10</div>' +
-      '<div class="t-note">' + esc(l.note) + '</div>';
+      '<div class="t-note">' + esc(l.note) + '</div>' +
+      h2hLine(l.source, l.target);
+  }
+
+  /* ---- head-to-head records: H2H is built by tools/build-h2h.js from public match results ---- */
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmtDate = iso => { const p = iso.split('-'); return (+p[2]) + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0]; };
+  // the record of a rivalry in the current dataset, with the teams in the order they are passed in
+  function h2hOf(a, b) {
+    const set = H2H[ds.nation ? 'nation' : 'club'];
+    const first = a.id < b.id ? a : b, second = first === a ? b : a, flip = first === a ? 0 : 1;
+    const r = set && set[first.id + '-' + second.id];
+    if (!r || r.k.indexOf(ds.key) < 0) return null;
+    return {
+      played: r.p, draws: r.d, wins: [r.w[flip], r.w[1 - flip]], goals: [r.g[flip], r.g[1 - flip]], years: r.y,
+      last: { date: r.l[0], home: r.l[1] === flip ? a : b, hg: r.l[2], ag: r.l[3], tournament: r.l[4] || '' },
+      source: H2H.sources[r.s]
+    };
+  }
+  const recordText = (a, b, h) => a.name + ' ' + h.wins[0] + ' · ' + h.draws + (h.draws === 1 ? ' draw · ' : ' draws · ') + b.name + ' ' + h.wins[1];
+  const h2hLine = (a, b) => { const h = h2hOf(a, b); return h ? '<div class="t-rec">' + esc(recordText(a, b, h)) + '</div>' : ''; };
+
+  // the full record, shown when a rivalry is selected
+  function h2hHtml(a, b) {
+    const h = h2hOf(a, b);
+    if (!h) return '';
+    const part = (v, color) => v ? '<i style="flex:' + v + ';background:' + color + '"></i>' : '';
+    const last = h.last, away = last.home === a ? b : a;
+    return '<section class="h2h"><h2>Head to head</h2>' +
+      '<div class="h2h-bar" role="img" aria-label="' + esc(a.full + ' ' + h.wins[0] + ' wins, ' + h.draws + (h.draws === 1 ? ' draw, ' : ' draws, ') + b.full + ' ' + h.wins[1] + ' wins') + '">' +
+        part(h.wins[0], a.color) + part(h.draws, '#64708f') + part(h.wins[1], b.color) + '</div>' +
+      '<div class="h2h-nums"><span><b>' + h.wins[0] + '</b>' + esc(a.name) + ' wins</span><span><b>' + h.draws + '</b>' + (h.draws === 1 ? 'draw' : 'draws') + '</span><span><b>' + h.wins[1] + '</b>' + esc(b.name) + ' wins</span></div>' +
+      '<dl class="h2h-facts"><div><dt>Played</dt><dd>' + h.played + '</dd></div><div><dt>Goals</dt><dd>' + h.goals[0] + ' – ' + h.goals[1] + '</dd></div>' +
+        '<div><dt>Years</dt><dd>' + (h.years[0] === h.years[1] ? h.years[0] : h.years[0] + '–' + h.years[1]) + '</dd></div></dl>' +
+      '<p class="h2h-last">Last meeting: <b>' + esc(last.home.name) + ' ' + last.hg + '–' + last.ag + ' ' + esc(away.name) + '</b>, ' + fmtDate(last.date) + (last.tournament ? ' (' + esc(last.tournament) + ')' : '') + '</p>' +
+      '<p class="h2h-src">' + esc(h.source.text) + ' · ' + esc(h.source.by) + ' · to ' + fmtDate(h.source.asOf) + '</p></section>';
+  }
+  // the one-line record in the rival list of a selected team: its own wins, draws and losses against the rival
+  function h2hMini(n, other, l) {
+    const h = h2hOf(n, other);
+    if (!h) return '';
+    return '<button class="h2h-mini" data-link="' + l.id + '" title="' + esc(n.full + ' against ' + other.full) + '" aria-label="Head to head: ' + esc(n.full + ' ' + h.wins[0] + ' wins, ' + h.draws + (h.draws === 1 ? ' draw, ' : ' draws, ') + other.full + ' ' + h.wins[1] + ' wins') + '">' +
+      'Head to head: <b>' + h.wins[0] + '</b> W · <b>' + h.draws + '</b> D · <b>' + h.wins[1] + '</b> L</button>';
   }
 
   /* ===================================================================
@@ -711,6 +753,7 @@
       '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals. A club that is in more than one competition has a button for each.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
       '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams, on an outline of the map. The outline is schematic, stretched to fit the window, and teams are nudged apart so they do not overlap.</li>' +
+      '<li>Select a rivalry (a line, or a row in <b>Biggest rivalries</b>) for its story and, where a public match record has it, the head-to-head record of the two teams.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>About this dataset</h2>' + ds.about.map(p => '<p>' + esc(p) + '</p>').join('') +
@@ -728,7 +771,7 @@
         ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-club="' + o.other.id + '" tabindex="0" role="button" aria-label="' + esc(o.other.full) + ', intensity ' + o.l.weight + ' of 10">' +
             '<div class="r1">' + emblemHtml(o.other, 'e-s') + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
             '<div class="bar"><i style="width:' + o.l.weight * 10 + '%;background:' + TYPES[o.l.type].color + '"></i></div>' +
-            '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p></li>').join('') + '</ul>'
+            '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p>' + h2hMini(n, o.other, o.l) + '</li>').join('') + '</ul>'
         : '<p class="empty">' + esc(noRivalText()) + ': ' + esc(n.full) + '’s traditional enemies are all outside this list.</p>') +
       '<div class="outside"><h2>' + esc(outsideLabel()) + '</h2><p>' + (n.outside.length ? esc(n.outside.join(', ')) : 'None: every major rival is in this list.') + '</p></div>' +
       '<button class="btn clear" id="clearSel">Clear selection</button>';
@@ -740,6 +783,7 @@
       '<div class="muted">' + (l.name ? esc(l.name) + ' · ' : '') + typeLabel(l.type) + '</div></div></div>' +
       '<div class="meter"><div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div><span class="sc">' + l.weight + '<small>/10</small></span></div>' +
       '<p class="note big">' + esc(l.note) + '</p>' +
+      h2hHtml(l.source, l.target) +
       '<div class="card-actions"><button class="btn" data-club="' + l.source.id + '">' + esc(l.source.full) + '</button><button class="btn" data-club="' + l.target.id + '">' + esc(l.target.full) + '</button></div>' +
       '<button class="btn clear" id="clearSel">Clear selection</button>';
   }
@@ -755,13 +799,13 @@
   panelBody.addEventListener('click', e => {
     const club = e.target.closest('[data-club]'), link = e.target.closest('[data-link]');
     if (e.target.closest('#clearSel')) selectClub(null);
-    else if (club) selectClub(club.dataset.club);
     else if (link) selectLink(+link.dataset.link);
+    else if (club) selectClub(club.dataset.club);
   });
   panelBody.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const club = e.target.closest('[data-club]'), link = e.target.closest('[data-link]');
-    if (club || link) { e.preventDefault(); (club ? selectClub(club.dataset.club) : selectLink(+link.dataset.link)); }
+    if (club || link) { e.preventDefault(); (link ? selectLink(+link.dataset.link) : selectClub(club.dataset.club)); }
   });
   panelBody.addEventListener('pointerover', e => {
     const link = e.target.closest('[data-link]');

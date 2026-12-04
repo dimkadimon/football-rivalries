@@ -14,6 +14,7 @@ const datasets = files.map(f => require(path.join(dir, f))).sort((a, b) => order
 
 const FLAGS = require(path.join(__dirname, '..', 'src', 'flags.js'));
 const MAP = require(path.join(__dirname, '..', 'src', 'map.js'));
+const H2H = require(path.join(__dirname, '..', 'src', 'h2h.js'));
 // same decoder as src/app.js: zigzag base-32 digits, '~' ends a ring, each ring starts from 0,0
 const MAP_LAST = '0123456789ABCDEFGHIJKLMNOPQRSTUV', MAP_MORE = 'abcdefghijklmnopqrstuvwxyz!#%()*';
 function decodeRings(str) {
@@ -120,6 +121,39 @@ for (const ds of datasets) {
     '\n             most connected: ' + top + (isolated.length ? '\n             no rival in the set: ' + isolated.join(', ') : '')
   );
 }
+
+/* ---- head-to-head records (src/h2h.js) ---- */
+const INT = n => Number.isInteger(n) && n >= 0;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const h2hFail = msg => { errors++; console.error('  ERROR  h2h: ' + msg); };
+if (!H2H.sources || !H2H.club || !H2H.nation) h2hFail('src/h2h.js must have sources, club and nation');
+else {
+  Object.keys(H2H.sources).forEach(code => {
+    const s = H2H.sources[code];
+    if (!s || typeof s.name !== 'string' || typeof s.text !== 'string' || typeof s.by !== 'string' || !INT(s.from) || !INT(s.to) || s.from > s.to || !ISO.test(s.asOf || '')) h2hFail('bad source ' + code);
+  });
+  ['club', 'nation'].forEach(bucket => {
+    Object.keys(H2H[bucket]).forEach(key => {
+      const r = H2H[bucket][key], ids = key.split('-');
+      if (ids.length !== 2 || ids[0] >= ids[1] || ids.some(id => !/^[A-Z0-9]{2,5}$/.test(id))) return h2hFail('bad key ' + key);
+      const src = H2H.sources[r.s];
+      if (!src) return h2hFail(key + ' has no source');
+      if (!INT(r.p) || r.p < 1 || !Array.isArray(r.w) || r.w.length !== 2 || !r.w.every(INT) || !INT(r.d) || r.w[0] + r.d + r.w[1] !== r.p) return h2hFail(key + ': wins and draws do not add up to the matches played');
+      if (!Array.isArray(r.g) || r.g.length !== 2 || !r.g.every(INT)) return h2hFail(key + ': bad goals');
+      if (!Array.isArray(r.y) || r.y.length !== 2 || !INT(r.y[0]) || !INT(r.y[1]) || r.y[0] > r.y[1] || r.y[0] < src.from || r.y[1] > src.to) return h2hFail(key + ': bad years');
+      if (!Array.isArray(r.l) || r.l.length < 4 || !ISO.test(r.l[0] || '') || r.l[0] < src.from + '-01-01' || r.l[0] > src.asOf || (r.l[1] !== 0 && r.l[1] !== 1) || !INT(r.l[2]) || !INT(r.l[3]) || +r.l[0].slice(0, 4) !== r.y[1]) return h2hFail(key + ': bad last match');
+      if (!Array.isArray(r.k) || !r.k.length) return h2hFail(key + ' is not shown in any dataset');
+      r.k.forEach(k => {
+        const ds = datasets.find(d => d.key === k);
+        if (!ds || !!ds.nation !== (bucket === 'nation')) return h2hFail(key + ' is listed for ' + k);
+        if (!ds.links.some(l => (l.a === ids[0] && l.b === ids[1]) || (l.a === ids[1] && l.b === ids[0]))) h2hFail(key + ' is not a rivalry in ' + k);
+      });
+    });
+  });
+}
+const h2hOf = (ds, a, b) => { const r = (H2H[ds.nation ? 'nation' : 'club'] || {})[[a, b].sort().join('-')]; return r && r.k.includes(ds.key) ? r : null; };
+const covered = datasets.map(ds => ds.key + ' ' + ds.links.filter(l => h2hOf(ds, l.a, l.b)).length + '/' + ds.links.length);
+console.log('head-to-head records: ' + Object.keys(H2H.club || {}).length + ' club, ' + Object.keys(H2H.nation || {}).length + ' national-team pairings; rivalries with a record: ' + covered.join(', '));
 
 Object.keys(FLAGS).forEach(k => { if (!flagsUsed.has(k)) { errors++; console.error('  ERROR  flags: ' + k + ' is not used by any national team'); } });
 if (datasets.length !== order.length) { errors++; console.error('  ERROR  expected ' + order.length + ' datasets, found ' + datasets.length); }
