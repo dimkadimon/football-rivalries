@@ -1,0 +1,828 @@
+/*
+ * Football rivalries — application code.
+ * DATASETS is defined by the data script that is inlined just before this one.
+ */
+(function () {
+  'use strict';
+
+  /* ===================================================================
+     1. CONSTANTS AND STATE
+     =================================================================== */
+  const TYPES = {
+    derby:    { color: '#ff6b6b' },
+    historic: { color: '#ffc857' },
+    modern:   { color: '#4cc9f0' }
+  };
+  const TYPE_KEYS = ['derby', 'historic', 'modern'];
+  const DEFAULT_LABELS = { derby: 'Local derby', historic: 'Historic', modern: 'Modern' };
+
+  const state = {
+    minW: 3,
+    types: { derby: true, historic: true, modern: true },
+    selected: null,      // null | {type:'club', id} | {type:'link', id}
+    hoverNode: null,
+    hoverLink: null,
+    layout: 'force'
+  };
+  let ds = null;                 // current dataset
+  let nodes = [], links = [];    // graph model, rebuilt when the dataset changes
+  let nodeById = {}, nodeEls = {}, linkEls = [];
+  let visible = [];              // links that pass the current filters
+  let size = { w: 900, h: 600 };
+  let u = 1;                     // drawing scale, so the graph stays legible in a small pane
+  const T = { x: 0, y: 0, k: 1 }; // view transform
+  let userMoved = false;
+  let epoch = 0;                 // bumped on every dataset switch to cancel running animations
+
+  /* ===================================================================
+     2. GRAPH MODEL
+     =================================================================== */
+  function buildGraph(key) {
+    ds = DATASETS.find(d => d.key === key) || DATASETS[0];
+    nodes = ds.nodes.map(c => Object.assign({}, c, { total: 0, degree: 0, x: 0, y: 0, vx: 0, vy: 0, pinned: false }));
+    nodeById = {};
+    nodes.forEach(n => { nodeById[n.id] = n; });
+    links = ds.links.map((r, i) => {
+      const s = nodeById[r.a], t = nodeById[r.b];
+      if (!s || !t) throw new Error('Unknown team in rivalry: ' + r.a + ' v ' + r.b);
+      s.total += r.w; t.total += r.w; s.degree++; t.degree++;
+      return { id: i, source: s, target: t, weight: r.w, type: r.type, name: r.name || '', note: r.note };
+    });
+    nodes.forEach(n => { n.baseR = 17 + n.total * 0.16; n.r = n.baseR; });
+  }
+
+  /* ===================================================================
+     3. SCALES AND WORDING
+     =================================================================== */
+  const widthFor   = w => 0.5 + 0.105 * w * w;            // edge thickness: 3 -> 1.4px, 10 -> 11px
+  const opacityFor = w => (0.20 + 0.055 * w).toFixed(3);  // edge opacity: 3 -> .37, 10 -> .75
+  const fontFor    = r => Math.max(9, Math.min(13, r * 0.42)).toFixed(1);
+
+  const typeLabel = t => (ds.typeLabels && ds.typeLabels[t]) || DEFAULT_LABELS[t];
+  const orphanLabel = () => !ds.rivalScope ? 'no league rivals' : (ds.unit === 'club' ? 'no rival in the list' : 'no rival in the top 30');
+  const noRivalText = () => ds.noRival || 'No rival in the league this season';
+  const outsideLabel = () => ds.outsideLabel || 'Outside the league';
+  const rankLabel = n => {
+    if (n.rank === undefined) return esc(n.region);
+    const s = n.rank % 10 === 1 && n.rank % 100 !== 11 ? 'st' : n.rank % 10 === 2 && n.rank % 100 !== 12 ? 'nd' : n.rank % 10 === 3 && n.rank % 100 !== 13 ? 'rd' : 'th';
+    return n.rank + s + ' · ' + esc(ds.season);
+  };
+
+  /* ===================================================================
+     4. DOM
+     =================================================================== */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const $ = s => document.querySelector(s);
+  function S(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const dotHtml = c => '<span class="dot" style="background:' + c.color + ';border-color:' + c.ring + '"></span>';
+  const badgeHtml = t => '<span class="badge ' + t + '">' + typeLabel(t) + '</span>';
+  const pairName = l => l.source.name + ' v ' + l.target.name;
+
+  const svg = $('#graph');
+  const stage = $('#stage');
+  const tip = $('#tip');
+  const panelBody = $('#panelBody');
+  const teamSelect = $('#teamSelect');
+  const tabsEl = $('#dsTabs');
+
+  const defs = S('defs', null, svg);
+  const shadow = S('filter', { id: 'shadow', x: '-35%', y: '-35%', width: '170%', height: '170%' }, defs);
+  S('feDropShadow', { dx: 0, dy: 2, stdDeviation: 3, 'flood-color': '#000', 'flood-opacity': 0.55 }, shadow);
+  const vp = S('g', { class: 'viewport' }, svg);
+  const gLinks = S('g', { class: 'links' }, vp);
+  const gNodes = S('g', { class: 'nodes' }, vp);
+  const gLLabels = S('g', { class: 'llabels' }, vp);   // above the nodes so intensity badges are never hidden
+
+  function buildElements() {
+    gLinks.textContent = ''; gNodes.textContent = ''; gLLabels.textContent = '';
+    // edges: thin first so the big rivalries are drawn on top
+    linkEls = new Array(links.length);
+    links.slice().sort((p, q) => p.weight - q.weight).forEach(l => {
+      const g = S('g', { class: 'link' }, gLinks);
+      const hit = S('line', { class: 'hit' }, g);
+      const vis = S('line', { class: 'vis', stroke: TYPES[l.type].color, 'stroke-width': widthFor(l.weight).toFixed(2) }, g);
+      vis.style.setProperty('--o', opacityFor(l.weight));
+      const lg = S('g', { class: 'llabel' }, gLLabels);
+      S('rect', { class: 'bg', x: -10, y: -8, width: 20, height: 16, rx: 7 }, lg);
+      const num = S('text', { class: 'num', 'text-anchor': 'middle', dy: '0.35em' }, lg);
+      num.textContent = l.weight;
+      linkEls[l.id] = { g, hit, vis, lg };
+      bindLink(l, g);
+    });
+
+    nodeEls = {};
+    nodes.forEach(n => {
+      const g = S('g', { class: 'node', tabindex: 0, role: 'button', 'aria-label': n.full + ': ' + n.degree + (n.degree === 1 ? ' rivalry' : ' rivalries') }, gNodes);
+      const halo = S('circle', { class: 'halo', r: n.r + 5 }, g);
+      const dot = S('circle', { class: 'dot', r: n.r, fill: n.color, stroke: n.ring }, g);
+      const code = S('text', { class: 'code', fill: n.ink, 'font-size': fontFor(n.r), dy: '0.36em' }, g);
+      code.textContent = n.id;
+      const name = S('text', { class: 'name', y: n.r + 14 }, g);
+      name.textContent = n.name;
+      let sub = null;
+      if (n.degree === 0) {
+        sub = S('text', { class: 'sub', y: n.r + 27 }, g);
+        sub.textContent = orphanLabel();
+      }
+      nodeEls[n.id] = { g, halo, dot, code, name, sub };
+      bindNode(n, g);
+    });
+  }
+
+  // legend: sample thicknesses use the same scale as the graph
+  function buildLegend() {
+    const lg = $('#lgScale');
+    lg.textContent = '';
+    [10, 8, 6, 4, 3].forEach((v, i) => {
+      const x = 4 + i * 45;
+      S('line', { x1: x + 3, y1: 12, x2: x + 17, y2: 12, stroke: '#c9d4ea', 'stroke-opacity': opacityFor(v), 'stroke-width': (widthFor(v) * u).toFixed(2), 'stroke-linecap': 'round' }, lg);
+      const t = S('text', { x: x + 26, y: 16, fill: '#94a3c0', 'font-size': 11 }, lg);
+      t.textContent = v;
+    });
+  }
+
+  // competition tabs and the team drop box are built once, from all datasets
+  function buildPickers() {
+    tabsEl.innerHTML = DATASETS.map(d => '<button class="tab" data-key="' + d.key + '" aria-pressed="false">' + esc(d.tab) + '</button>').join('');
+    teamSelect.innerHTML = '<option value="">Choose a team…</option>' + DATASETS.map(d => {
+      const list = d.nodes.slice();
+      if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
+      return '<optgroup label="' + esc(d.tab + ' · ' + d.season) + '">' +
+        list.map(n => '<option value="' + d.key + '::' + n.id + '">' + (n.rank !== undefined ? n.rank + '. ' : '') + esc(n.full) + '</option>').join('') +
+        '</optgroup>';
+    }).join('');
+  }
+
+  function refreshDatasetUi() {
+    document.title = ds.title + ' · Football rivalries';
+    $('#subtitle').textContent = ds.tab + ' · ' + ds.season + ' · ' + nodes.length + ' ' + ds.unitPlural + ' · ' + links.length + ' rivalries · thicker edge = bigger rivalry';
+    svg.setAttribute('aria-label', 'Network graph of ' + ds.tab + ' ' + ds.unitPlural + ' linked by rivalries. Select a team for a text list of its rivalries.');
+    TYPE_KEYS.forEach(t => {
+      document.querySelectorAll('.chip[data-type="' + t + '"] span').forEach(e => { e.textContent = typeLabel(t); });
+      document.querySelectorAll('.lg-row[data-type="' + t + '"] span').forEach(e => { e.textContent = typeLabel(t); });
+    });
+    tabsEl.querySelectorAll('.tab').forEach(b => {
+      const on = b.dataset.key === ds.key;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+  }
+
+  /* ===================================================================
+     5. FILTERS
+     =================================================================== */
+  const isVisible = l => l.weight >= state.minW && state.types[l.type];
+  function refreshVisible() {
+    visible = links.filter(isVisible);
+    links.forEach(l => linkEls[l.id].g.classList.toggle('hidden', !isVisible(l)));
+    const linked = new Set();
+    visible.forEach(l => { linked.add(l.source.id); linked.add(l.target.id); });
+    nodes.forEach(n => nodeEls[n.id].g.classList.toggle('orphan', !linked.has(n.id)));
+    // a pinned rivalry that the filter has just hidden can no longer be shown
+    if (state.selected && state.selected.type === 'link' && !isVisible(links[state.selected.id])) {
+      state.selected = null; state.hoverLink = null; teamSelect.value = '';
+      renderPanel();
+    }
+  }
+
+  /* ===================================================================
+     6. FORCE SIMULATION (small, dependency-free)
+     =================================================================== */
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const jitter = () => rnd() - 0.5;
+
+  function simulate(alpha, cfg, linkSet) {
+    const n = nodes;
+    for (let i = 0; i < n.length; i++) {
+      const a = n[i];
+      const tx = cfg.targets ? cfg.targets[a.id].x : cfg.cx;
+      const ty = cfg.targets ? cfg.targets[a.id].y : cfg.cy;
+      a.vx += (tx - a.x) * cfg.xK * alpha;
+      a.vy += (ty - a.y) * cfg.yK * alpha;
+    }
+    if (cfg.charge) {
+      for (let i = 0; i < n.length; i++) {
+        const a = n[i];
+        for (let j = i + 1; j < n.length; j++) {
+          const b = n[j];
+          let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+          if (d2 < 1) { dx = jitter(); dy = jitter(); d2 = dx * dx + dy * dy + 1; }
+          const k = cfg.charge * alpha / d2;
+          a.vx += dx * k; a.vy += dy * k; b.vx -= dx * k; b.vy -= dy * k;
+        }
+      }
+    }
+    if (linkSet) {
+      for (let i = 0; i < linkSet.length; i++) {
+        const l = linkSet[i], a = l.source, b = l.target;
+        const dx = b.x - a.x + jitter() * 0.01, dy = b.y - a.y + jitter() * 0.01;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const rest = a.r + b.r + cfg.gap + (10 - l.weight) * cfg.gapPerW;
+        const k = (d - rest) / d * alpha * (0.08 + 0.04 * l.weight);
+        const bias = a.degree / (a.degree + b.degree);
+        a.vx += dx * k * bias; a.vy += dy * k * bias;
+        b.vx -= dx * k * (1 - bias); b.vy -= dy * k * (1 - bias);
+      }
+    }
+    for (let i = 0; i < n.length; i++) {
+      const a = n[i];
+      if (a.pinned) { a.vx = a.vy = 0; continue; }
+      a.vx *= 0.6; a.vy *= 0.6;
+      a.x += a.vx; a.y += a.vy;
+    }
+    for (let it = 0; it < cfg.collideIters; it++) {
+      for (let i = 1; i < n.length; i++) {
+        for (let j = 0; j < i; j++) {
+          const a = n[i], b = n[j];
+          let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+          const min = a.r + b.r + cfg.collidePad;
+          if (d2 >= min * min) continue;
+          if (d2 < 0.01) { dx = jitter(); dy = jitter(); d2 = dx * dx + dy * dy + 0.01; }
+          const d = Math.sqrt(d2), push = (min - d) / d;
+          const sa = a.pinned ? 0 : (b.pinned ? 1 : 0.5), sb = b.pinned ? 0 : (a.pinned ? 1 : 0.5);
+          a.x -= dx * push * sa; a.y -= dy * push * sa;
+          b.x += dx * push * sb; b.y += dy * push * sb;
+        }
+      }
+    }
+  }
+
+  function forceCfg() {
+    // bigger graphs are packed a little tighter so they still fit the window
+    const dens = Math.sqrt(20 / Math.max(12, nodes.length));
+    return { cx: size.w / 2, cy: size.h / 2, xK: 0.09, yK: 0.13, charge: -1400 * u * u * dens, gap: 58 * u * Math.sqrt(dens), gapPerW: 10 * u * Math.sqrt(dens), collidePad: 24 * u, collideIters: 2 };
+  }
+
+  let alpha = 0, raf = 0, pendingFit = false;
+  function kick(a, fitAfter) {
+    if (fitAfter) pendingFit = true;
+    if (state.layout !== 'force') return;
+    alpha = Math.max(alpha, a);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function frame() {
+    raf = 0;
+    const cfg = forceCfg();
+    for (let i = 0; i < 2; i++) { simulate(alpha, cfg, visible); alpha *= 0.985; }
+    renderPositions();
+    if (alpha > 0.004 && state.layout === 'force') { raf = requestAnimationFrame(frame); return; }
+    if (pendingFit) { pendingFit = false; if (!userMoved) fitView(true); }
+  }
+  function settle() {
+    const cfg = forceCfg();
+    let a = 1;
+    for (let i = 0; i < 420; i++) { simulate(a, cfg, visible); a *= 0.9772; }
+  }
+
+  // schematic geography: stadium (or capital) latitude/longitude projected into the stage,
+  // then relaxed so neighbouring clubs do not sit on top of each other
+  function axisPositions(vals, span, mix) {
+    const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    const sorted = vals.slice().sort((a, b) => a - b);
+    const n = vals.length;
+    return vals.map(v => {
+      const lin = hi > lo ? (v - lo) / (hi - lo) : 0.5;
+      if (!mix) return lin * span;
+      // world maps: blend in the rank so a dense continent is not squashed into a corner
+      const r = (sorted.indexOf(v) + sorted.lastIndexOf(v)) / 2 / (n - 1 || 1);
+      return (lin * (1 - mix) + r * mix) * span;
+    });
+  }
+  function geoTargets() {
+    const padX = 84 * u, padY = 58 * u;
+    const mix = ds.geoRank || 0;
+    const xs = axisPositions(nodes.map(n => n.lon), size.w - 2 * padX, mix);
+    const ys = axisPositions(nodes.map(n => -n.lat), size.h - 2 * padY, mix);
+    const targets = {};
+    nodes.forEach((n, i) => { targets[n.id] = { x: padX + xs[i], y: padY + ys[i] }; });
+    const cfg = { targets, xK: 0.34, yK: 0.34, charge: 0, gap: 0, gapPerW: 0, collidePad: 34 * u, collideIters: 3 };
+    for (let i = 0; i < 260; i++) {           // ease the pull to the map position, then let collisions win
+      const k = 0.03 + 0.31 * (1 - i / 260);
+      cfg.xK = cfg.yK = k;
+      simulate(0.7, cfg, null);
+    }
+    cfg.xK = cfg.yK = 0;
+    for (let i = 0; i < 40; i++) simulate(0, cfg, null);
+    const relaxed = {};
+    nodes.forEach(n => { relaxed[n.id] = { x: n.x, y: n.y }; });
+    return relaxed;
+  }
+
+  /* ===================================================================
+     7. RENDER
+     =================================================================== */
+  function renderPositions() {
+    for (let i = 0; i < links.length; i++) {
+      const l = links[i], e = linkEls[l.id];
+      const x1 = l.source.x, y1 = l.source.y, x2 = l.target.x, y2 = l.target.y;
+      e.hit.setAttribute('x1', x1); e.hit.setAttribute('y1', y1); e.hit.setAttribute('x2', x2); e.hit.setAttribute('y2', y2);
+      e.vis.setAttribute('x1', x1); e.vis.setAttribute('y1', y1); e.vis.setAttribute('x2', x2); e.vis.setAttribute('y2', y2);
+      // intensity badge sits in the middle of the visible part of the edge
+      const dx = x2 - x1, dy = y2 - y1, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const t = Math.max(0.12, Math.min(0.88, (l.source.r + (d - l.source.r - l.target.r) / 2) / d));
+      e.lg.setAttribute('transform', 'translate(' + (x1 + dx * t) + ',' + (y1 + dy * t) + ')');
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      nodeEls[n.id].g.setAttribute('transform', 'translate(' + n.x + ',' + n.y + ')');
+    }
+  }
+
+  function applyTransform() {
+    vp.setAttribute('transform', 'translate(' + T.x + ',' + T.y + ') scale(' + T.k + ')');
+  }
+  function setView(x, y, k, animate) {
+    const from = { x: T.x, y: T.y, k: T.k };
+    if (!animate) { T.x = x; T.y = y; T.k = k; applyTransform(); return; }
+    const mine = epoch, t0 = performance.now(), dur = 420;
+    (function step(now) {
+      if (mine !== epoch) return;
+      const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
+      T.x = from.x + (x - from.x) * e; T.y = from.y + (y - from.y) * e; T.k = from.k + (k - from.k) * e;
+      applyTransform();
+      if (t < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function fitView(animate) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    nodes.forEach(n => {
+      x0 = Math.min(x0, n.x - n.r); x1 = Math.max(x1, n.x + n.r);
+      y0 = Math.min(y0, n.y - n.r); y1 = Math.max(y1, n.y + n.r + 34 * u);
+    });
+    const pad = 30, topPad = 20;
+    const botPad = Math.min(size.h * 0.3, $('#legend').offsetHeight + 24);   // keep the legend strip clear
+    const k = Math.max(0.3, Math.min(1.4, Math.min((size.w - 2 * pad) / (x1 - x0), (size.h - topPad - botPad) / (y1 - y0))));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    setView(size.w / 2 - k * cx, topPad + (size.h - topPad - botPad) / 2 - k * cy, k, animate);
+  }
+  function toGraph(cx, cy) {
+    const r = svg.getBoundingClientRect();
+    return { x: (cx - r.left - T.x) / T.k, y: (cy - r.top - T.y) / T.k };
+  }
+  function zoomAt(px, py, f) {
+    const k = Math.max(0.3, Math.min(4, T.k * f));
+    T.x = px - (px - T.x) * (k / T.k); T.y = py - (py - T.y) * (k / T.k); T.k = k;
+    userMoved = true;
+    applyTransform();
+  }
+
+  function tweenNodes(targets, done) {
+    const mine = epoch;
+    const from = nodes.map(n => ({ x: n.x, y: n.y }));
+    const t0 = performance.now(), dur = 700;
+    (function step(now) {
+      if (mine !== epoch) return;
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      nodes.forEach((n, i) => { n.x = from[i].x + (targets[n.id].x - from[i].x) * e; n.y = from[i].y + (targets[n.id].y - from[i].y) * e; n.vx = n.vy = 0; });
+      renderPositions();
+      if (t < 1) requestAnimationFrame(step); else if (done) done();
+    })(t0);
+  }
+
+  /* ===================================================================
+     8. HIGHLIGHTING, SELECTION, TOOLTIP
+     =================================================================== */
+  function applyHighlight() {
+    const sel = state.selected;
+    const focusNode = state.hoverNode || (sel && sel.type === 'club' ? sel.id : null);
+    const focusLink = state.hoverLink != null ? state.hoverLink : (sel && sel.type === 'link' ? sel.id : null);
+    const near = new Set(), act = new Set();
+    if (focusNode) {
+      near.add(focusNode);
+      visible.forEach(l => { if (l.source.id === focusNode || l.target.id === focusNode) { near.add(l.source.id); near.add(l.target.id); act.add(l.id); } });
+    }
+    if (focusLink != null) { const l = links[focusLink]; near.add(l.source.id); near.add(l.target.id); act.add(l.id); }
+    const any = !!focusNode || focusLink != null;
+    nodes.forEach(n => {
+      const g = nodeEls[n.id].g;
+      g.classList.toggle('active', n.id === focusNode);
+      g.classList.toggle('near', any && near.has(n.id));
+      g.classList.toggle('dim', any && !near.has(n.id));
+    });
+    links.forEach(l => {
+      const e = linkEls[l.id];
+      e.g.classList.toggle('active', act.has(l.id));
+      e.g.classList.toggle('dim', any && !act.has(l.id));
+      e.lg.classList.toggle('show', act.has(l.id));
+    });
+  }
+
+  function selectClub(id) {
+    state.selected = id ? { type: 'club', id } : null;
+    state.hoverNode = null; state.hoverLink = null;
+    teamSelect.value = id ? ds.key + '::' + id : '';
+    renderPanel(); applyHighlight();
+  }
+  function selectLink(id) {
+    state.selected = { type: 'link', id };
+    state.hoverNode = null; state.hoverLink = null;
+    teamSelect.value = '';
+    renderPanel(); applyHighlight();
+  }
+
+  function showTip(html, cx, cy) {
+    tip.innerHTML = html; tip.hidden = false;
+    const r = stage.getBoundingClientRect();
+    let x = cx - r.left + 16, y = cy - r.top + 16;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (x + tw > r.width - 8) x = cx - r.left - tw - 14;
+    if (y + th > r.height - 8) y = cy - r.top - th - 12;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  function nodeTip(n) {
+    const rs = links.filter(l => l.source === n || l.target === n);
+    if (!rs.length) return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + esc(noRivalText()) + '</div>';
+    const best = rs.reduce((p, q) => q.weight > p.weight ? q : p);
+    const other = best.source === n ? best.target : best.source;
+    return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + ' · strongest: ' + esc(other.name) + ' (' + best.weight + ')</div>';
+  }
+  function linkTip(l) {
+    return '<div class="t-title">' + esc(pairName(l)) + '</div>' +
+      '<div class="t-sub">' + badgeHtml(l.type) + (l.name ? '<span>' + esc(l.name) + '</span>' : '') + '</div>' +
+      '<div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div>' +
+      '<div class="t-score">Intensity ' + l.weight + ' / 10</div>' +
+      '<div class="t-note">' + esc(l.note) + '</div>';
+  }
+
+  /* ===================================================================
+     9. SIDE PANEL
+     =================================================================== */
+  function overviewHtml() {
+    const top = links.slice().sort((p, q) => q.weight - p.weight || pairName(p).localeCompare(pairName(q))).slice(0, 12);
+    return '' +
+      '<section><h2>Biggest rivalries</h2><ol class="toplist">' +
+      top.map((l, i) => '<li data-link="' + l.id + '" tabindex="0" role="button" aria-label="' + esc(pairName(l)) + ', intensity ' + l.weight + ' of 10, ' + typeLabel(l.type) + '">' +
+        '<span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(l.source.name) + ' <em>v</em> ' + esc(l.target.name) + '</span>' + badgeHtml(l.type) + '<span class="sc">' + l.weight + '</span></li>').join('') +
+      '</ol></section>' +
+      '<section class="howto"><h2>How to read it</h2><ul>' +
+      '<li><b>Edge thickness</b> is rivalry intensity, 1–10.</li>' +
+      '<li><b>Edge colour</b> is the kind of rivalry: ' + esc(typeLabel('derby').toLowerCase()) + ', ' + esc(typeLabel('historic').toLowerCase()) + ' or ' + esc(typeLabel('modern').toLowerCase()) + '.</li>' +
+      '<li><b>Node size</b> is the ' + esc(ds.unit) + '’s total rivalry intensity.</li>' +
+      '<li>Hover a team or a line to explore, click to pin it, drag a team to rearrange (Reset puts it back), scroll to zoom.</li>' +
+      '</ul></section>' +
+      '<section class="howto"><h2>How it works</h2><ul>' +
+      '<li>Pick a competition above, then choose a team from the <b>Team</b> drop box to highlight its rivals.</li>' +
+      '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
+      '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams.</li>' +
+      '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
+      '</ul></section>' +
+      '<section class="howto"><h2>About this dataset</h2>' + ds.about.map(p => '<p>' + esc(p) + '</p>').join('') +
+      '<p class="muted">' + esc(ds.source) + '</p></section>';
+  }
+
+  function clubHtml(n) {
+    const rs = links.filter(l => l.source === n || l.target === n)
+      .map(l => ({ l, other: l.source === n ? l.target : l.source }))
+      .sort((p, q) => q.l.weight - p.l.weight || p.other.full.localeCompare(q.other.full));
+    return '' +
+      '<div class="club-head">' + dotHtml(n) + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
+      '<div class="muted">' + rankLabel(n) + ' · ' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + '</div></div></div>' +
+      (rs.length
+        ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-club="' + o.other.id + '" tabindex="0" role="button" aria-label="' + esc(o.other.full) + ', intensity ' + o.l.weight + ' of 10">' +
+            '<div class="r1">' + dotHtml(o.other) + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
+            '<div class="bar"><i style="width:' + o.l.weight * 10 + '%;background:' + TYPES[o.l.type].color + '"></i></div>' +
+            '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p></li>').join('') + '</ul>'
+        : '<p class="empty">' + esc(noRivalText()) + ': ' + esc(n.full) + '’s traditional enemies are all outside this list.</p>') +
+      '<div class="outside"><h2>' + esc(outsideLabel()) + '</h2><p>' + (n.outside.length ? esc(n.outside.join(', ')) : 'None: every major rival is in this list.') + '</p></div>' +
+      '<button class="btn clear" id="clearSel">Clear selection</button>';
+  }
+
+  function linkHtml(l) {
+    return '' +
+      '<div class="club-head">' + dotHtml(l.source) + dotHtml(l.target) + '<div><h2 class="club-name">' + esc(l.source.full) + ' v ' + esc(l.target.full) + '</h2>' +
+      '<div class="muted">' + (l.name ? esc(l.name) + ' · ' : '') + typeLabel(l.type) + '</div></div></div>' +
+      '<div class="meter"><div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div><span class="sc">' + l.weight + '<small>/10</small></span></div>' +
+      '<p class="note big">' + esc(l.note) + '</p>' +
+      '<div class="card-actions"><button class="btn" data-club="' + l.source.id + '">' + esc(l.source.full) + '</button><button class="btn" data-club="' + l.target.id + '">' + esc(l.target.full) + '</button></div>' +
+      '<button class="btn clear" id="clearSel">Clear selection</button>';
+  }
+
+  function renderPanel() {
+    const sel = state.selected;
+    if (!sel) panelBody.innerHTML = overviewHtml();
+    else if (sel.type === 'club') panelBody.innerHTML = clubHtml(nodeById[sel.id]);
+    else panelBody.innerHTML = linkHtml(links[sel.id]);
+    panelBody.scrollTop = 0;
+  }
+
+  panelBody.addEventListener('click', e => {
+    const club = e.target.closest('[data-club]'), link = e.target.closest('[data-link]');
+    if (e.target.closest('#clearSel')) selectClub(null);
+    else if (club) selectClub(club.dataset.club);
+    else if (link) selectLink(+link.dataset.link);
+  });
+  panelBody.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const club = e.target.closest('[data-club]'), link = e.target.closest('[data-link]');
+    if (club || link) { e.preventDefault(); (club ? selectClub(club.dataset.club) : selectLink(+link.dataset.link)); }
+  });
+  panelBody.addEventListener('pointerover', e => {
+    const link = e.target.closest('[data-link]');
+    if (link) { state.hoverLink = +link.dataset.link; applyHighlight(); }
+  });
+  panelBody.addEventListener('pointerout', e => {
+    const link = e.target.closest('[data-link]');
+    if (link) { state.hoverLink = null; applyHighlight(); }
+  });
+  teamSelect.addEventListener('change', () => {
+    const v = teamSelect.value;
+    if (!v) { selectClub(null); return; }
+    const parts = v.split('::');
+    if (parts[0] !== ds.key) switchDataset(parts[0]);   // choosing a team from another competition switches to it
+    selectClub(parts[1]);
+  });
+  tabsEl.addEventListener('click', e => {
+    const b = e.target.closest('.tab');
+    if (b && b.dataset.key !== ds.key) switchDataset(b.dataset.key);
+  });
+
+  /* ===================================================================
+     10. POINTER INTERACTION
+     =================================================================== */
+  let drag = null, pan = null;
+  const pointers = new Map();
+  let pinch = null;
+
+  function bindNode(n, g) {
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.stopPropagation(); e.preventDefault();
+      try { g.setPointerCapture(e.pointerId); } catch (_) {}
+      drag = { n, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+    });
+    g.addEventListener('pointermove', e => {
+      if (drag && drag.id === e.pointerId) {
+        const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+        if (!drag.moved && dx * dx + dy * dy > 16) { drag.moved = true; n.pinned = true; hideTip(); state.hoverNode = null; applyHighlight(); }
+        if (drag.moved) {
+          const p = toGraph(e.clientX, e.clientY);
+          n.x = p.x; n.y = p.y; n.vx = n.vy = 0; userMoved = true;
+          kick(0.3); renderPositions();
+        }
+      } else if (!drag) showTip(nodeTip(n), e.clientX, e.clientY);
+    });
+    const end = e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const moved = drag.moved;
+      drag = null;
+      if (moved) kick(0.15);          // the node stays where it was dropped until Reset
+      else { n.pinned = false; selectClub(state.selected && state.selected.type === 'club' && state.selected.id === n.id ? null : n.id); }
+    };
+    g.addEventListener('pointerup', end);
+    g.addEventListener('pointercancel', end);
+    g.addEventListener('pointerenter', e => { if (drag) return; state.hoverNode = n.id; applyHighlight(); showTip(nodeTip(n), e.clientX, e.clientY); });
+    g.addEventListener('pointerleave', () => { if (drag && drag.n === n) return; if (state.hoverNode === n.id) state.hoverNode = null; applyHighlight(); hideTip(); });
+    g.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectClub(state.selected && state.selected.type === 'club' && state.selected.id === n.id ? null : n.id); }
+    });
+  }
+
+  function bindLink(l, g) {
+    g.addEventListener('pointerenter', e => { if (drag || pan) return; state.hoverLink = l.id; applyHighlight(); showTip(linkTip(l), e.clientX, e.clientY); });
+    g.addEventListener('pointermove', e => { if (drag || pan) return; showTip(linkTip(l), e.clientX, e.clientY); });
+    g.addEventListener('pointerleave', () => { if (state.hoverLink === l.id) state.hoverLink = null; applyHighlight(); hideTip(); });
+    g.addEventListener('click', e => { e.stopPropagation(); selectLink(l.id); });
+  }
+
+  svg.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {                 // start pinch
+      const p = Array.from(pointers.values());
+      pinch = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), k: T.k };
+      pan = null; return;
+    }
+    if (e.target.closest('.node') || e.target.closest('.link')) return;
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: T.x, ty: T.y, moved: false };
+    svg.classList.add('panning');
+  });
+  svg.addEventListener('pointermove', e => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) {
+      const p = Array.from(pointers.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      const r = svg.getBoundingClientRect();
+      zoomAt((p[0].x + p[1].x) / 2 - r.left, (p[0].y + p[1].y) / 2 - r.top, pinch.k * d / pinch.d / T.k);
+      return;
+    }
+    if (!pan || pan.id !== e.pointerId) return;
+    const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+    if (!pan.moved && dx * dx + dy * dy > 9) pan.moved = true;
+    if (pan.moved) { T.x = pan.tx + dx; T.y = pan.ty + dy; userMoved = true; applyTransform(); }
+  });
+  const endPan = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pan || pan.id !== e.pointerId) return;
+    const moved = pan.moved;
+    pan = null; svg.classList.remove('panning');
+    if (!moved && !(e.target.closest && e.target.closest('.link'))) selectClub(null);
+  };
+  svg.addEventListener('pointerup', endPan);
+  svg.addEventListener('pointercancel', endPan);
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-dy * 0.0016));
+  }, { passive: false });
+
+  /* ===================================================================
+     11. CONTROLS
+     =================================================================== */
+  const minW = $('#minW'), minWOut = $('#minWOut');
+  minW.addEventListener('input', () => {
+    state.minW = +minW.value; minWOut.textContent = state.minW;
+    refreshVisible(); applyHighlight(); kick(0.35, true);
+  });
+  document.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+    const t = btn.dataset.type;
+    state.types[t] = !state.types[t];
+    btn.classList.toggle('on', state.types[t]); btn.setAttribute('aria-pressed', state.types[t]);
+    refreshVisible(); applyHighlight(); kick(0.35, true);
+  }));
+  function setLayout(mode) {
+    if (mode === state.layout) return;
+    state.layout = mode;
+    document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.layout === mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    alpha = 0; pendingFit = false;
+    nodes.forEach(n => { n.pinned = false; });
+    if (mode === 'geo') tweenNodes(geoTargets(), () => fitView(true));
+    else kick(0.9, true);
+    userMoved = false;
+  }
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setLayout(b.dataset.layout)));
+  $('#zoomIn').addEventListener('click', () => zoomAt(size.w / 2, size.h / 2, 1.25));
+  $('#zoomOut').addEventListener('click', () => zoomAt(size.w / 2, size.h / 2, 0.8));
+  $('#fitBtn').addEventListener('click', () => fitView(true));
+  $('#resetBtn').addEventListener('click', () => {
+    state.minW = 3; minW.value = 3; minWOut.textContent = 3;
+    Object.keys(state.types).forEach(t => { state.types[t] = true; });
+    document.querySelectorAll('.chip').forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', true); });
+    selectClub(null); refreshVisible();
+    nodes.forEach(n => { n.pinned = false; });
+    if (state.layout !== 'force') { state.layout = 'force'; document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.layout === 'force'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+    userMoved = false;
+    kick(0.9, true);
+  });
+
+  /* ---------- PNG export (graph + embedded legend) ---------- */
+  $('#exportBtn').addEventListener('click', function () {
+    const w = Math.round(svg.clientWidth), h0 = Math.round(svg.clientHeight);
+    const top = 70, foot = 52, h = h0 + top + foot;  // extra bands for the title and the legend
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', SVGNS); clone.setAttribute('width', w); clone.setAttribute('height', h);
+    clone.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    const st = S('style', null, clone);
+    st.textContent = document.getElementById('svg-css').textContent;
+    const gdefs = S('defs', null, clone);
+    const grad = S('radialGradient', { id: 'expbg', cx: '32%', cy: '18%', r: '95%' }, gdefs);
+    S('stop', { offset: '0%', 'stop-color': '#16233f' }, grad);
+    S('stop', { offset: '55%', 'stop-color': '#0b1222' }, grad);
+    S('stop', { offset: '100%', 'stop-color': '#070c18' }, grad);
+    const vpClone = clone.querySelector('.viewport');
+    vpClone.setAttribute('transform', 'translate(' + T.x + ',' + (T.y + top) + ') scale(' + T.k + ')');
+    const bg = S('rect', { x: 0, y: 0, width: w, height: h, fill: 'url(#expbg)' });
+    clone.insertBefore(bg, vpClone);
+    clone.querySelectorAll('.hit').forEach(n => n.remove());
+    const title = S('text', { x: 22, y: 34, fill: '#e9effb', 'font-size': 18, 'font-weight': 700 }, clone);
+    title.textContent = ds.title;
+    const sub = S('text', { x: 22, y: 54, fill: '#94a3c0', 'font-size': 12.5 }, clone);
+    sub.textContent = ds.season + ' · thicker edge = bigger rivalry (1–10)';
+    // legend strip along the bottom, same reading as the on-screen legend
+    const ls = Math.min(1, (w - 36) / 912), lg = S('g', { transform: 'translate(18,' + (h - 50) + ') scale(' + ls + ')' }, clone);
+    S('rect', { x: 0, y: 0, width: 912, height: 38, rx: 10, fill: 'rgba(10,16,31,0.9)', stroke: 'rgba(255,255,255,0.12)' }, lg);
+    const lt = S('text', { x: 14, y: 23, fill: '#e9effb', 'font-size': 10.5, 'font-weight': 700, 'letter-spacing': '.7' }, lg);
+    lt.textContent = 'INTENSITY';
+    [10, 8, 6, 4, 3].forEach((v, i) => {
+      const x = 100 + i * 45;
+      S('line', { x1: x + 3, y1: 19, x2: x + 17, y2: 19, stroke: '#c9d4ea', 'stroke-opacity': opacityFor(v), 'stroke-width': (widthFor(v) * u * T.k).toFixed(2), 'stroke-linecap': 'round' }, lg);
+      const t = S('text', { x: x + 26, y: 23, fill: '#94a3c0', 'font-size': 11 }, lg);
+      t.textContent = v;
+    });
+    TYPE_KEYS.forEach((k, i) => {
+      const x = 326 + i * 134;
+      S('line', { x1: x, y1: 19, x2: x + 20, y2: 19, stroke: TYPES[k].color, 'stroke-width': 5, 'stroke-linecap': 'round' }, lg);
+      const t = S('text', { x: x + 27, y: 23, fill: '#c9d4ea', 'font-size': 11 }, lg);
+      t.textContent = typeLabel(k);
+    });
+    const note = S('text', { x: 716, y: 23, fill: '#94a3c0', 'font-size': 10 }, lg);
+    note.textContent = 'Node size = total rivalry intensity';
+    const xml = new XMLSerializer().serializeToString(clone);
+    const img = new Image();
+    img.onload = function () {
+      const scale = 2, c = document.createElement('canvas');
+      c.width = w * scale; c.height = h * scale;
+      const ctx = c.getContext('2d');
+      ctx.scale(scale, scale); ctx.drawImage(img, 0, 0, w, h);
+      c.toBlob(function (blob) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = ds.key + '-rivalry-graph.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }, 'image/png');
+    };
+    img.onerror = function () { alert('Sorry, the PNG export is not supported in this browser.'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  });
+
+  /* ===================================================================
+     12. DATASET SWITCHING AND INIT
+     =================================================================== */
+  function measure() {
+    const r = stage.getBoundingClientRect();
+    size = { w: Math.max(320, r.width), h: Math.max(300, r.height) };
+    u = Math.max(0.7, Math.min(1.3, Math.min(size.w / 1248, size.h / 840)));
+  }
+  function applyScale() {
+    svg.style.setProperty('--name-size', Math.max(9.5, 11.5 * u).toFixed(2) + 'px');
+    svg.style.setProperty('--sub-size', Math.max(8.5, 10 * u).toFixed(2) + 'px');
+    nodes.forEach(n => {
+      const e = nodeEls[n.id];
+      n.r = n.baseR * u;
+      e.halo.setAttribute('r', (n.r + 5 * u).toFixed(2));
+      e.dot.setAttribute('r', n.r.toFixed(2));
+      e.code.setAttribute('font-size', fontFor(n.r));
+      e.name.setAttribute('y', (n.r + 14 * u).toFixed(2));
+      if (e.sub) e.sub.setAttribute('y', (n.r + 27 * u).toFixed(2));
+    });
+    links.forEach(l => linkEls[l.id].vis.setAttribute('stroke-width', (widthFor(l.weight) * u).toFixed(2)));
+    buildLegend();
+  }
+
+  function switchDataset(key, fromHistory) {
+    epoch++;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    alpha = 0; pendingFit = false; userMoved = false;
+    drag = null; pan = null; pinch = null; pointers.clear();
+    hideTip();
+    state.selected = null; state.hoverNode = null; state.hoverLink = null;
+    seed = 12345;
+    buildGraph(key);
+    buildElements();
+    refreshDatasetUi();
+    measure();
+    applyScale();
+    refreshVisible();
+    nodes.forEach((n, i) => {
+      const rad = 14 * Math.sqrt(i + 0.5), ang = i * 2.39996323;
+      n.x = size.w / 2 + rad * Math.cos(ang); n.y = size.h / 2 + rad * Math.sin(ang);
+    });
+    if (state.layout === 'geo') {
+      const t = geoTargets();
+      nodes.forEach(n => { n.x = t[n.id].x; n.y = t[n.id].y; n.vx = n.vy = 0; });
+    } else {
+      settle();
+    }
+    renderPositions();
+    applyTransform();
+    fitView(false);
+    teamSelect.value = '';
+    renderPanel();
+    applyHighlight();
+    // keep the address bar in step, so a competition can be linked to and Back works
+    if (history.replaceState) {
+      try {
+        if (!fromHistory && location.hash !== '#' + ds.key) history.pushState(null, '', '#' + ds.key);
+        else if (location.hash !== '#' + ds.key) history.replaceState(null, '', '#' + ds.key);
+      } catch (_) {}
+    }
+  }
+
+  buildPickers();
+  const keyFromHash = () => {
+    const k = (location.hash || '').replace(/^#/, '');
+    return DATASETS.some(d => d.key === k) ? k : null;
+  };
+  const startKey = keyFromHash() || DATASETS[0].key;
+  switchDataset(startKey);
+  window.addEventListener('popstate', () => { const k = keyFromHash(); if (k && k !== ds.key) switchDataset(k, true); });
+
+  let resizeTimer = 0;
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const before = size, beforeU = u;
+        measure();
+        if (Math.abs(before.w - size.w) < 2 && Math.abs(before.h - size.h) < 2) return;
+        // keep the picture centred on the new size and refit straight away, then let it relax
+        const dx = (size.w - before.w) / 2, dy = (size.h - before.h) / 2;
+        nodes.forEach(n => { n.x += dx; n.y += dy; });
+        renderPositions();
+        applyScale();
+        if (state.layout === 'geo') { tweenNodes(geoTargets(), () => { if (!userMoved) fitView(true); }); }
+        else { if (!userMoved) fitView(true); kick(beforeU === u ? 0.25 : 0.6, true); }
+      }, 120);
+    }).observe(stage);
+  }
+})();

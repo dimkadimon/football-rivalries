@@ -1,0 +1,144 @@
+# Football Rivalries
+
+An interactive network visualiser that shows football teams as nodes and rivalries as links. The thicker the link, the bigger the rivalry.
+
+Everything lives in **one file, `index.html`**: no server, no build step, no external libraries or fonts. Open it in a browser and it works offline.
+
+Nine datasets are included:
+
+| Tab | Competition | Teams | Rivalries | List |
+| --- | --- | ---: | ---: | --- |
+| Premier League | England, 2026–27 | 20 | 57 | Clubs in the 2026–27 league |
+| La Liga | Spain, 2026–27 | 20 | 37 | Clubs in the 2026–27 league |
+| Ligue 1 | France, 2026–27 | 18 | 16 | Clubs in the 2026–27 league |
+| Bundesliga | Germany, 2026–27 | 18 | 21 | Clubs in the 2026–27 league |
+| Serie A | Italy, 2026–27 | 20 | 23 | Clubs in the 2026–27 league |
+| Argentina | Liga Profesional, 2026 | 30 | 24 | Clubs in the 2026 league |
+| Brazil | Série A, 2026 | 20 | 22 | Clubs in the 2026 league |
+| World clubs | Top 30 clubs in the world | 30 | 72 | Opta Power Rankings, 22 Nov 2026 |
+| International | Top 30 national teams | 30 | 59 | FIFA men’s ranking, 18 Nov 2026 |
+
+206 teams and 331 rivalries in total.
+
+## How to use it
+
+1. Open `index.html` in any modern browser (double-click it, or serve the folder with any static server).
+2. Pick a competition from the tabs at the top.
+3. Choose a team from the **Team** drop box. The team and its rivals are highlighted, everything else fades, and the side panel lists every rivalry with a short note. The drop box contains every team from every competition, so choosing a team from another competition switches to it.
+4. Hover a team or a line to preview it, click to pin it, drag a team to rearrange the picture, scroll or pinch to zoom, drag the background to pan.
+5. Use **Min intensity** and the three colour chips to hide the rivalries you are not interested in.
+6. Switch between the **Force** and **Geography** layouts.
+7. **Fit** re-centres the picture, **Reset** puts everything back (filters, layout, dragged teams), **Export PNG** saves a 2× image of the current view with a title and a legend.
+
+The address bar follows the competition (`index.html#bundesliga`), so you can link to one and use the browser’s Back button to return to the previous one.
+
+## How the visualiser works
+
+### Data
+
+Each dataset is a plain object in `src/data/`:
+
+```js
+module.exports = {
+  key: 'laliga',                       // URL hash and export file name
+  tab: 'La Liga',                      // tab label
+  title: 'La Liga rivalry graph',      // page and export title
+  season: '2026–27 season',
+  unit: 'club', unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: '…', about: ['…', '…'],      // side panel text
+  nodes: [ { id: 'RMA', name: 'Real Madrid', full: 'Real Madrid',
+             color: '#FFFFFF', ring: '#00529F', ink: '#0B1E3A',   // node fill, outline, code colour
+             lat: 40.4531, lon: -3.6883,                           // stadium, or capital city for nations
+             region: 'Community of Madrid',
+             outside: ['…'] } ],                                 // rivals not in this dataset
+  links: [ { a: 'RMA', b: 'BAR', w: 10, type: 'historic',         // intensity 1–10, kind of rivalry
+             name: 'El Clásico', note: 'One sentence of context.' } ]
+};
+```
+
+`tools/validate-data.js` checks every dataset (unique ids, known teams, no duplicate pairs, weights 1–10, valid types, notes present, colours and coordinates well formed) and `tools/build.js` inlines the data and the application into `index.html`.
+
+### Graph model
+
+When a dataset is selected the app copies its teams into graph nodes and its rivalries into links, summing each team’s rivalry weights (`total`) and counting its links (`degree`). Nodes with no visible link are marked as having no rival in the dataset.
+
+### Scales
+
+- **Edge thickness** = `0.5 + 0.105 × intensity²` px, so a 10 is about eight times thicker than a 3.
+- **Edge opacity** = `0.20 + 0.055 × intensity`.
+- **Node radius** = `17 + 0.16 × total rivalry intensity`, so the most hated teams are the biggest.
+- **Edge colour** shows the kind of rivalry: red for a local (or regional, or domestic) derby, amber for a historic grudge, blue for a modern one. The labels change per dataset.
+
+### Force layout
+
+The default layout is a small hand-written force simulation (no D3). Each step:
+
+1. every node is pulled gently towards the centre of the stage;
+2. every pair of nodes repels each other (inverse-square repulsion);
+3. every visible rivalry acts as a spring whose rest length is shorter for bigger rivalries and whose strength grows with intensity; the team with more rivalries moves less;
+4. velocities are damped and the positions updated;
+5. overlapping nodes are pushed apart so circles and labels stay readable.
+
+It is run for 420 steps before the first paint, then animated while the user interacts (dragging a node, changing a filter, resizing the window). A dragged node is pinned where it is dropped until **Reset**.
+
+### Geography layout
+
+Each team has the latitude and longitude of its stadium (for national teams, the capital city). These are projected into the stage, then relaxed with the same collision step so that clubs in one city (the London clubs, for example) sit side by side instead of on top of each other. For the two world datasets the projection is blended with the rank order of the coordinates, so a dense continent is not squashed into a corner by one distant outlier.
+
+### Filtering and highlighting
+
+The filters are a minimum intensity and one toggle per rivalry type. Changing either rebuilds the list of visible links, hides the rest, marks teams that are left without a rival, and lets the layout re-settle. Hovering or selecting a team highlights it and its neighbours; hovering or selecting a link highlights its two teams and shows the intensity badge in the middle of the line.
+
+### Side panel
+
+With nothing selected the panel lists the twelve biggest rivalries, explains how to read the graph and describes the dataset. With a team selected it lists that team’s rivalries (strongest first, each with its note) and its rivals outside the dataset. With a rivalry selected it shows the note, an intensity meter and buttons to jump to either team. Every list item is clickable and keyboard-focusable.
+
+### Export
+
+**Export PNG** serialises the current SVG (graph, title, legend strip), draws it to a canvas at 2× resolution and downloads it as `<dataset>-rivalry-graph.png`.
+
+### Everything else
+
+- One global scale factor keeps the graph legible in a small pane and redraws on resize.
+- Every node is a focusable button: Tab to it and press Enter or Space to select it.
+- Under 900 px the side panel moves below the graph.
+- The page has no network requests at all.
+
+## Project layout
+
+```
+index.html            the built, self-contained visualiser (generated)
+src/template.html     page structure and styles
+src/app.js            application code
+src/data/*.js         one file per dataset
+tools/build.js        inlines src/ into index.html
+tools/validate-data.js  data checks
+tools/smoke-test.js   browser test of the built page (optional, needs Playwright)
+```
+
+After editing anything in `src/`:
+
+```sh
+node tools/validate-data.js     # check the data
+node tools/build.js             # rebuild index.html
+```
+
+The optional browser test:
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+node tools/smoke-test.js
+```
+
+## Sources and caveats
+
+- **Team lists** are the clubs in the 2026–27 league season for the six European leagues, the 2026 Liga Profesional (Argentina) and the 2026 Série A (Brazil), and the top 30 of the Opta Power Rankings (22 November 2026) and the FIFA men’s ranking (18 November 2026) for the two world datasets.
+- **Rivalries** were compiled from the competitions’ own derby lists and from Wikipedia’s surveys of football rivalries (for example “Spanish football rivalries”, “German football rivalries”, “Clásicos del fútbol argentino”), cross-checked against fixture previews and the clubs’ histories.
+- **Intensity is an editorial judgement, not a statistic.** It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the teams have met. Club colours are the primary and secondary kit colours. Please open an issue if you disagree with a weight, a note or a missing rivalry.
+- Only teams in the selected list appear, so famous derbies between a team in the list and a team outside it are missing. Select a team to see those rivals under “Outside the league”.
+
+## Licence
+
+Released under the [MIT Licence](LICENSE).

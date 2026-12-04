@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<!-- Football rivalries — MIT Licence, see LICENSE. Built 2026-12-04 from src/ by tools/build.js -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Football rivalries · interactive rivalry graphs</title>
+<meta name="description" content="Interactive rivalry graphs for nine competitions: the Premier League, La Liga, Ligue 1, Bundesliga, Serie A, the Argentine Liga Profesional, the Brasileirão, the world’s best clubs and the top 30 international teams.">
+<style id="page-css">
+  :root {
+    --bg-0: #070c18;
+    --bg-1: #0b1222;
+    --bg-2: #16233f;
+    --panel: rgba(12, 19, 36, 0.78);
+    --line: rgba(255, 255, 255, 0.10);
+    --text: #e9effb;
+    --muted: #94a3c0;
+    --derby: #ff6b6b;
+    --historic: #ffc857;
+    --modern: #4cc9f0;
+    --accent: #8fb0ff;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    color: var(--text);
+    background: radial-gradient(1100px 640px at 32% 18%, var(--bg-2) 0%, var(--bg-1) 52%, var(--bg-0) 100%) fixed;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .app { display: flex; flex-direction: column; height: 100vh; min-height: 560px; }
+
+  .topbar {
+    display: flex; align-items: baseline; gap: 4px 18px; flex-wrap: wrap;
+    padding: 12px 18px 10px; border-bottom: 1px solid var(--line);
+  }
+  .topbar h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+  .topbar .sub { color: var(--muted); font-size: 13px; }
+
+  .tabbar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+    padding: 8px 18px; border-bottom: 1px solid var(--line);
+  }
+  .tabs {
+    display: flex; gap: 6px; flex: 1 1 320px; min-width: 0;
+    overflow-x: auto; scrollbar-width: thin;
+  }
+  .actions { flex: none; margin-left: auto; }
+  .tab {
+    flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .03); color: var(--muted); font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  .tab:hover { background: rgba(255, 255, 255, .10); }
+  .tab.on { color: var(--text); border-color: var(--accent); background: rgba(143, 176, 255, .18); }
+
+  .main { flex: 1; min-height: 0; display: flex; }
+  .left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+    padding: 9px 18px; border-bottom: 1px solid var(--line); background: rgba(8, 13, 26, 0.35);
+  }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl label { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .ctl output { color: var(--text); font-weight: 700; min-width: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 116px; accent-color: var(--accent); margin: 0; }
+  select {
+    padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line);
+    background: #101a30; color: var(--text); font: inherit; font-size: 12.5px;
+  }
+  #teamSelect { width: 210px; }
+
+  button { font: inherit; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--muted);
+    font-size: 12.5px; cursor: pointer;
+  }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); opacity: .4; }
+  .chip.on { color: var(--text); border-color: var(--c); background: rgba(255, 255, 255, .07); }
+  .chip.on i { opacity: 1; }
+  .seg { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 11px; font-size: 12.5px; cursor: pointer; }
+  .seg button.on { background: rgba(143, 176, 255, .20); color: var(--text); }
+  .btn {
+    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .04); color: var(--text); font-size: 12.5px; cursor: pointer;
+  }
+  .btn:hover, .chip:hover, .seg button:hover { background: rgba(255, 255, 255, .10); }
+  .btn.icon { width: 28px; padding: 5px 0; text-align: center; font-weight: 700; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .stage { position: relative; flex: 1; min-height: 0; }
+  #graph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #graph.panning { cursor: grabbing; }
+
+  .legend {
+    position: absolute; left: 14px; bottom: 12px; width: fit-content; max-width: calc(100% - 28px);
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px 16px;
+    padding: 7px 12px; border-radius: 10px;
+    background: rgba(10, 16, 31, .84); border: 1px solid var(--line);
+    font-size: 11.5px; color: var(--muted); pointer-events: none;
+  }
+  .legend .lg-title { color: var(--text); font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; }
+  .legend .lg-row { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend .lg-row i { width: 20px; height: 5px; border-radius: 3px; background: var(--c); }
+  .legend .lg-note { font-size: 10.5px; white-space: nowrap; }
+  .legend svg { display: block; flex: none; }
+
+  .tip {
+    position: absolute; z-index: 5; max-width: 300px; padding: 9px 11px; border-radius: 9px;
+    background: rgba(12, 18, 34, .97); border: 1px solid rgba(255, 255, 255, .15);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .5); pointer-events: none; font-size: 12.5px;
+  }
+  .tip[hidden] { display: none; }
+  .tip .t-title { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 7px; }
+  .tip .t-sub { color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tip .t-note { margin-top: 6px; color: #c6d1e6; }
+  .tip .t-score { font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; }
+
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; flex: none; vertical-align: -1px; }
+  .badge {
+    font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; color: var(--c);
+  }
+  .badge.derby, .badge.historic, .badge.modern { color: var(--c); }
+  .badge.derby { --c: var(--derby); }
+  .badge.historic { --c: var(--historic); }
+  .badge.modern { --c: var(--modern); }
+  .bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .09); margin: 6px 0 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+
+  .panel {
+    width: 352px; flex: none; border-left: 1px solid var(--line); background: var(--panel);
+    overflow-y: auto; padding: 14px 16px 26px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; }
+  .panel section { margin-bottom: 20px; }
+  .panel p { margin: 0 0 8px; color: #c6d1e6; font-size: 12.5px; }
+  .panel .muted { color: var(--muted); font-size: 12.5px; }
+
+  .toplist { list-style: none; margin: 0; padding: 0; }
+  .toplist li {
+    display: flex; align-items: center; gap: 8px; padding: 6px 7px; border-radius: 7px; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .toplist li:hover, .toplist li:focus-visible { background: rgba(255, 255, 255, .06); border-color: var(--line); outline: none; }
+  .toplist .rk { width: 1.2em; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: right; }
+  .toplist .nm { flex: 1; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toplist em, .vs { font-style: normal; color: var(--muted); font-weight: 400; }
+  .toplist .sc, .rival .sc { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: right; }
+
+  .club-head { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
+  .club-head .dot { width: 16px; height: 16px; border-width: 3px; }
+  .club-head h2 { margin: 0; font-size: 16px; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .rivals { list-style: none; margin: 0 0 16px; padding: 0; }
+  .rival { padding: 8px 9px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; }
+  .rival:hover, .rival:focus-visible { background: rgba(255, 255, 255, .05); border-color: var(--line); outline: none; }
+  .rival .r1 { display: flex; align-items: center; gap: 8px; }
+  .rival .nm { flex: 1; font-weight: 650; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rival .note { margin: 0; color: var(--muted); font-size: 12px; }
+  .rival .note b { color: #c6d1e6; font-weight: 650; }
+  .empty { padding: 10px; border: 1px dashed var(--line); border-radius: 9px; }
+  .outside { margin-bottom: 16px; }
+  .meter { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+  .meter .bar { flex: 1; height: 8px; margin: 0; }
+  .meter .sc { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .meter .sc small { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .note.big { font-size: 13px !important; line-height: 1.5; }
+  .card-actions { display: flex; gap: 8px; margin: 12px 0 16px; }
+  .clear { width: 100%; }
+  .howto ul { margin: 0; padding-left: 16px; color: #c6d1e6; font-size: 12.5px; }
+  .howto li { margin-bottom: 4px; }
+  .howto b { color: var(--text); }
+
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    .app { height: auto; min-height: 100vh; }
+    .main { flex-direction: column; }
+    .stage { height: 64vh; min-height: 430px; flex: none; }
+    .panel { width: auto; border-left: 0; border-top: 1px solid var(--line); max-height: none; overflow: visible; }
+  }
+</style>
+<style id="svg-css">
+  svg { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .link .vis { stroke-linecap: round; stroke-opacity: var(--o, .5); transition: stroke-opacity .16s; pointer-events: none; }
+  .link .hit { stroke: transparent; stroke-width: 18px; cursor: pointer; pointer-events: stroke; }
+  .link.hidden { display: none; }
+  .link.dim .vis { stroke-opacity: .06; }
+  .link.active .vis { stroke-opacity: 1; }
+  .llabel { display: none; pointer-events: none; }
+  .llabel.show { display: block; }
+  .llabel .bg { fill: #0b1222; stroke: rgba(255, 255, 255, .4); stroke-width: 1; }
+  .llabel .num { fill: #fff; font-size: 10.5px; font-weight: 700; }
+  .node { cursor: pointer; outline: none; transition: opacity .16s; }
+  .node .dot { stroke-width: 2.5; filter: url(#shadow); }
+  .node .halo { fill: none; stroke: #fff; stroke-width: 2; opacity: 0; transition: opacity .16s; }
+  .node .code { font-weight: 800; text-anchor: middle; pointer-events: none; letter-spacing: .3px; }
+  .node .name { fill: #dbe5f6; font-size: var(--name-size, 11.5px); font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #0b1222; stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
+  .node .sub { fill: #8ea0bf; font-size: var(--sub-size, 10px); font-style: italic; text-anchor: middle; paint-order: stroke; stroke: #0b1222; stroke-width: 3px; pointer-events: none; }
+  .node.dim { opacity: .2; }
+  .node.active .halo, .node:focus-visible .halo { opacity: .9; }
+  .node.near .dot { stroke-width: 3.5; }
+  .node.orphan .dot { opacity: .5; }
+  .node.orphan .name { opacity: .6; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>Football rivalries</h1>
+    <div class="sub" id="subtitle"></div>
+  </header>
+
+  <div class="tabbar">
+    <nav class="tabs" id="dsTabs" aria-label="Competitions"></nav>
+    <div class="ctl actions" role="group" aria-label="View actions">
+      <button class="btn icon" id="zoomIn" aria-label="Zoom in">+</button>
+      <button class="btn icon" id="zoomOut" aria-label="Zoom out">&minus;</button>
+      <button class="btn" id="fitBtn">Fit</button>
+      <button class="btn" id="resetBtn">Reset</button>
+      <button class="btn" id="exportBtn">Export PNG</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <div class="toolbar" role="group" aria-label="Graph controls">
+        <div class="ctl">
+          <label for="teamSelect">Team</label>
+          <select id="teamSelect"></select>
+        </div>
+        <div class="ctl">
+          <label for="minW">Min intensity <output id="minWOut" for="minW">3</output></label>
+          <input id="minW" type="range" min="1" max="10" step="1" value="3">
+        </div>
+        <div class="ctl" role="group" aria-label="Rivalry types">
+          <button class="chip on" data-type="derby" style="--c:var(--derby)" aria-pressed="true"><i></i><span>Local derby</span></button>
+          <button class="chip on" data-type="historic" style="--c:var(--historic)" aria-pressed="true"><i></i><span>Historic</span></button>
+          <button class="chip on" data-type="modern" style="--c:var(--modern)" aria-pressed="true"><i></i><span>Modern</span></button>
+        </div>
+        <div class="ctl seg" role="group" aria-label="Layout">
+          <button data-layout="force" class="on" aria-pressed="true">Force</button>
+          <button data-layout="geo" aria-pressed="false">Geography</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <svg id="graph" role="img" aria-label="Network graph of teams linked by rivalries. Select a team for a text list of its rivalries."></svg>
+
+        <div class="legend" id="legend" aria-hidden="true">
+          <span class="lg-title">Intensity</span>
+          <svg id="lgScale" width="226" height="24" viewBox="0 0 226 24"></svg>
+          <span class="lg-row" data-type="derby" style="--c:var(--derby)"><i></i><span>Local derby</span></span>
+          <span class="lg-row" data-type="historic" style="--c:var(--historic)"><i></i><span>Historic</span></span>
+          <span class="lg-row" data-type="modern" style="--c:var(--modern)"><i></i><span>Modern</span></span>
+          <span class="lg-note">Node size = total rivalry intensity</span>
+        </div>
+
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div id="panelBody" aria-live="polite"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+/* Football rivalries — datasets. Generated from src/data by tools/build.js; do not edit by hand. */
+const DATASETS = [];
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Premier League (England) — 2026–27 season
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'epl',
+  tab: 'Premier League',
+  title: 'Premier League rivalry graph',
+  season: '2026–27 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026–27 Premier League. Rivalries compiled from published derby rankings and fixture previews (see README).',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met, and is calibrated against published derby rankings and fixture previews.',
+    'Only the 20 clubs in the 2026–27 Premier League are shown, so several famous derbies are missing: Villa–Birmingham, Forest–Derby, Coventry–Leicester, Bournemouth–Southampton, Ipswich–Norwich. Pick a club to see who it dislikes outside the league.'
+  ],
+  nodes: [
+    {"id":"ARS", "name":"Arsenal", "full":"Arsenal", "color":"#EF0107", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.5549,"lon":-0.1084,"region":"North London", "outside":["West Ham United"]},
+    {"id":"AVL", "name":"Aston Villa", "full":"Aston Villa", "color":"#670E36", "ring":"#95BFE5", "ink":"#FFFFFF", "lat":52.5091,"lon":-1.8848,"region":"West Midlands", "outside":["Birmingham City", "West Bromwich Albion", "Wolverhampton Wanderers"]},
+    {"id":"BOU", "name":"Bournemouth", "full":"AFC Bournemouth", "color":"#DA291C", "ring":"#111111", "ink":"#FFFFFF", "lat":50.7348,"lon":-1.8383,"region":"Dorset (south coast)", "outside":["Southampton", "Portsmouth", "Reading"]},
+    {"id":"BRE", "name":"Brentford", "full":"Brentford", "color":"#E30613", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.4907,"lon":-0.2889,"region":"West London", "outside":["Queens Park Rangers"]},
+    {"id":"BHA", "name":"Brighton", "full":"Brighton & Hove Albion", "color":"#0057B8", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":50.8616,"lon":-0.0837,"region":"Sussex (south coast)", "outside":["Southampton", "Leicester City", "Portsmouth"]},
+    {"id":"CHE", "name":"Chelsea", "full":"Chelsea", "color":"#034694", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.4817,"lon":-0.191,"region":"West London", "outside":["West Ham United", "Queens Park Rangers", "Millwall"]},
+    {"id":"COV", "name":"Coventry", "full":"Coventry City", "color":"#59CBE8", "ring":"#12264F", "ink":"#0B1E3A", "lat":52.4481,"lon":-1.4956,"region":"West Midlands", "outside":["Leicester City", "Birmingham City", "Wolverhampton Wanderers", "West Bromwich Albion"]},
+    {"id":"CRY", "name":"Crystal Palace", "full":"Crystal Palace", "color":"#1B458F", "ring":"#C4122E", "ink":"#FFFFFF", "lat":51.3983,"lon":-0.0855,"region":"South London", "outside":["Millwall", "Charlton Athletic"]},
+    {"id":"EVE", "name":"Everton", "full":"Everton", "color":"#003399", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":53.4247,"lon":-2.9987,"region":"Merseyside", "outside":["Tranmere Rovers"]},
+    {"id":"FUL", "name":"Fulham", "full":"Fulham", "color":"#FFFFFF", "ring":"#111111", "ink":"#111111", "lat":51.4749,"lon":-0.2217,"region":"West London", "outside":["Queens Park Rangers"]},
+    {"id":"HUL", "name":"Hull City", "full":"Hull City", "color":"#F5A12D", "ring":"#111111", "ink":"#111111", "lat":53.7461,"lon":-0.3675,"region":"Yorkshire (Humberside)", "outside":["Sheffield United", "Scunthorpe United", "Grimsby Town", "Leicester City"]},
+    {"id":"IPS", "name":"Ipswich", "full":"Ipswich Town", "color":"#3A64A3", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":52.0553,"lon":1.1449,"region":"Suffolk (East Anglia)", "outside":["Norwich City", "Colchester United", "Southend United", "Cambridge United"]},
+    {"id":"LEE", "name":"Leeds", "full":"Leeds United", "color":"#FFCD00", "ring":"#1D428A", "ink":"#1D428A", "lat":53.7778,"lon":-1.5722,"region":"Yorkshire", "outside":["Sheffield Wednesday", "Sheffield United", "Bradford City", "Millwall", "Huddersfield Town", "Cardiff City", "Middlesbrough"]},
+    {"id":"LIV", "name":"Liverpool", "full":"Liverpool", "color":"#C8102E", "ring":"#F6EB61", "ink":"#FFFFFF", "lat":53.4308,"lon":-2.9608,"region":"Merseyside", "outside":[]},
+    {"id":"MCI", "name":"Man City", "full":"Manchester City", "color":"#6CABDD", "ring":"#FFFFFF", "ink":"#1C2C5B", "lat":53.4831,"lon":-2.2004,"region":"Greater Manchester", "outside":[]},
+    {"id":"MUN", "name":"Man Utd", "full":"Manchester United", "color":"#DA291C", "ring":"#111111", "ink":"#FFFFFF", "lat":53.4631,"lon":-2.2913,"region":"Greater Manchester", "outside":[]},
+    {"id":"NEW", "name":"Newcastle", "full":"Newcastle United", "color":"#241F20", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":54.9755,"lon":-1.6217,"region":"Tyne and Wear (north east)", "outside":["Middlesbrough"]},
+    {"id":"NFO", "name":"Nottm Forest", "full":"Nottingham Forest", "color":"#DD0000", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":52.94,"lon":-1.1327,"region":"East Midlands", "outside":["Derby County", "Leicester City", "Notts County"]},
+    {"id":"SUN", "name":"Sunderland", "full":"Sunderland", "color":"#EB172B", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":54.9146,"lon":-1.3884,"region":"Tyne and Wear (north east)", "outside":["Middlesbrough", "Hartlepool United", "Carlisle United"]},
+    {"id":"TOT", "name":"Spurs", "full":"Tottenham Hotspur", "color":"#132257", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.6043,"lon":-0.0665,"region":"North London", "outside":["West Ham United"]}
+  ],
+  links: [
+    {"a":"MUN", "b":"LIV", "w":10,"type":"historic", "name":"North West derby", "note":"England’s two most decorated clubs, 28 miles apart. Widely ranked as the biggest club rivalry in the country."},
+    {"a":"MUN", "b":"MCI", "w":10,"type":"derby", "name":"Manchester derby", "note":"First played in 1887. Since City’s 2008 takeover it has become one of the most watched and most balanced fixtures in world football."},
+    {"a":"ARS", "b":"TOT", "w":10,"type":"derby", "name":"North London derby", "note":"Born from Arsenal’s 1913 move to Highbury, four miles from Spurs’ ground. The highest-scoring of the league’s major derbies."},
+    {"a":"LIV", "b":"EVE", "w":10,"type":"derby", "name":"Merseyside derby", "note":"First played in 1894 and the longest-running top-flight derby in England. It has produced more red cards than any other Premier League fixture."},
+    {"a":"NEW", "b":"SUN", "w":10,"type":"derby", "name":"Tyne–Wear derby", "note":"After 159 meetings the two clubs are separated by a single win. Two rival cities just 10 miles apart."},
+    {"a":"MUN", "b":"ARS", "w":9,"type":"historic", "note":"The era-defining rivalry of the 1990s and 2000s: Ferguson v Wenger, the “Battle of Old Trafford” (2003) and “Pizzagate” (2004)."},
+    {"a":"MUN", "b":"LEE", "w":9,"type":"historic", "name":"Roses rivalry", "note":"Yorkshire against Lancashire, with roots in the Wars of the Roses and a long, ugly history on and off the pitch."},
+    {"a":"CHE", "b":"TOT", "w":9,"type":"derby", "note":"The London derby Chelsea fans care about most. The 2016 “Battle of the Bridge” is its most notorious night."},
+    {"a":"LIV", "b":"MCI", "w":8,"type":"modern", "name":"M62 derby", "note":"The Premier League’s defining title rivalry of the last decade, peaking in 2018–19 when the sides finished one point apart."},
+    {"a":"ARS", "b":"MCI", "w":8,"type":"modern", "note":"The 2022–24 title races, including a 2023–24 duel that went to the final day."},
+    {"a":"ARS", "b":"CHE", "w":8,"type":"derby", "note":"London’s most contested derby. The clubs have met in the 2019 Europa League final and the 2020 FA Cup final."},
+    {"a":"BHA", "b":"CRY", "w":8,"type":"derby", "name":"M23 / A23 derby", "note":"Sparked by the Mullery–Venables managerial feud in the 1970s and still each club’s main rival. The 2013 play-off semi-final is the modern flashpoint."},
+    {"a":"MUN", "b":"CHE", "w":7,"type":"historic", "note":"The 2000s title rivalry and the 2008 Champions League final in Moscow."},
+    {"a":"MUN", "b":"TOT", "w":7,"type":"historic", "note":"The 1963 FA Cup final, the 2009 Champions League quarter-final and decades of top-four battles."},
+    {"a":"ARS", "b":"LIV", "w":7,"type":"historic", "note":"The 1989 title decider at Anfield, the 2001 FA Cup final and the 2000s Champions League-era rivalry."},
+    {"a":"LIV", "b":"LEE", "w":7,"type":"historic", "name":"Roses rivalry", "note":"The original Lancashire–Yorkshire feud: the 1965 FA Cup final, the 1970s title battles and the 2019–20 title race."},
+    {"a":"CHE", "b":"FUL", "w":7,"type":"derby", "name":"West London derby", "note":"The league’s closest neighbours: Craven Cottage is 1.4 miles from Stamford Bridge. Fulham regard Chelsea as their main rival."},
+    {"a":"FUL", "b":"BRE", "w":7,"type":"derby", "name":"West London derby", "note":"Brentford’s main rival. First met in 1928 and the head-to-head is almost level, with Brentford edging it 25 wins to 23."},
+    {"a":"LEE", "b":"HUL", "w":7,"type":"derby", "name":"Yorkshire derby", "note":"Hull’s biggest rivalry now that Sheffield United, Scunthorpe and Grimsby are all outside the league."},
+    {"a":"AVL", "b":"COV", "w":6,"type":"derby", "name":"West Midlands derby", "note":"Coventry’s traditional top-flight rival. It cooled after Coventry’s 2001 relegation and is rekindled this season after a 25-year Premier League gap."},
+    {"a":"ARS", "b":"LEE", "w":6,"type":"historic", "note":"Leeds’ 1970s title battles with Arsenal and the 2003 “Battle of Elland Road”."},
+    {"a":"CHE", "b":"LEE", "w":6,"type":"historic", "note":"Hostility dating back to 1964, the 1970 FA Cup final, the 1998 League Cup final and the long-running Revie–Sexton feud."},
+    {"a":"LIV", "b":"CHE", "w":6,"type":"historic", "note":"The 2005 and 2007 Champions League semi-finals, the 2014 title run-in and both 2022 domestic cup finals."},
+    {"a":"LIV", "b":"NEW", "w":6,"type":"modern", "note":"A 1990s rivalry (Keegan v Dalglish) revived by the 2023–24 title race and the 2025 League Cup final."},
+    {"a":"NEW", "b":"MUN", "w":6,"type":"historic", "note":"A long-running grudge: the 1990s title race, Newcastle’s 5-0 win in 1996 and the 2022–23 top-four battle."},
+    {"a":"ARS", "b":"NEW", "w":6,"type":"modern", "note":"Sharpened by the 2023–24 title race and by Bruno Guimaraes’ 2026 move from Newcastle to Arsenal."},
+    {"a":"LIV", "b":"NFO", "w":6,"type":"historic", "note":"One of the great rivalries of the late 1970s and 1980s, re-ignited by the 2024–25 title race."},
+    {"a":"MUN", "b":"AVL", "w":6,"type":"historic", "note":"The 1981 and 1994 League Cup finals, both won by Villa, plus a string of top-four and European battles."},
+    {"a":"MCI", "b":"CHE", "w":6,"type":"modern", "note":"The 2021 Champions League final, won by Chelsea, and a run of title-race and top-four meetings through the 2010s and 2020s."},
+    {"a":"MCI", "b":"TOT", "w":6,"type":"modern", "note":"The 2019 Champions League quarter-final, won by Spurs on away goals, and the 2023–24 title race."},
+    {"a":"LIV", "b":"AVL", "w":5,"type":"historic", "note":"Roots in the 1898–99 title race. Re-ignited in 2024–25, when Villa’s 2-2 draw at Anfield dented Liverpool’s title bid."},
+    {"a":"NEW", "b":"MCI", "w":5,"type":"modern", "note":"Grown since 2022–23, with City’s 3-0 win at St James’ Park in 2025 and disputes over refereeing and transfers."},
+    {"a":"TOT", "b":"LIV", "w":5,"type":"modern", "note":"The 2019 Champions League final and the 2021–22 title race, when Spurs won 4-1 at Anfield."},
+    {"a":"ARS", "b":"AVL", "w":5,"type":"modern", "note":"The 2023–24 top-two clash: Villa beat the leaders 1-0 to end their unbeaten run, and Arsenal won the reverse 3-1."},
+    {"a":"NEW", "b":"TOT", "w":5,"type":"modern", "note":"The 2022–23 top-four race, when Newcastle won 6-1 at St James’ Park."},
+    {"a":"CHE", "b":"NEW", "w":5,"type":"modern", "note":"Recent top-four and European battles; Newcastle won both meetings in 2024–25."},
+    {"a":"EVE", "b":"MUN", "w":5,"type":"historic", "note":"The 1995 FA Cup final (Everton 1-0), Wayne Rooney’s move to Old Trafford and the 4-4 draw at Old Trafford in 2012."},
+    {"a":"EVE", "b":"ARS", "w":5,"type":"historic", "note":"Top-four battles of the 2000s and Everton’s 1-0 win at the Emirates in 2021."},
+    {"a":"CHE", "b":"AVL", "w":4,"type":"modern", "note":"Frequent top-four and European qualification battles through the 2010s and 2020s."},
+    {"a":"ARS", "b":"FUL", "w":4,"type":"derby", "note":"London derby; Fulham’s 2-1 win on the final day of 2022–23 ended Arsenal’s title hopes."},
+    {"a":"ARS", "b":"CRY", "w":4,"type":"derby", "note":"London derby; both 2024–25 meetings ended level."},
+    {"a":"ARS", "b":"NFO", "w":4,"type":"modern", "note":"The 2024–25 title race: Forest won 3-0 at the Emirates and the return finished 0-0, all but ending Arsenal’s bid."},
+    {"a":"TOT", "b":"CRY", "w":4,"type":"derby", "note":"North against south London, with a long history and a string of late, dramatic finishes."},
+    {"a":"TOT", "b":"FUL", "w":4,"type":"derby", "note":"London derby; Fulham’s 90th-minute equaliser in 2023 all but ended Spurs’ top-four hopes."},
+    {"a":"CHE", "b":"BRE", "w":4,"type":"derby", "name":"West London derby", "note":"Brentford have made it a real rivalry since 2021, winning 4-1 at home and 2-0 at Stamford Bridge."},
+    {"a":"CHE", "b":"CRY", "w":4,"type":"derby", "note":"London derby with a long history; a 2025 meeting brought two late Chelsea red cards."},
+    {"a":"NFO", "b":"MUN", "w":4,"type":"historic", "note":"A 1990s title-era fixture. Forest did the double over United in 2024–25, winning both games 3-2."},
+    {"a":"NFO", "b":"NEW", "w":4,"type":"modern", "note":"A modern grudge born of the 2023–24 refereeing controversies and Taiwo Awoniyi’s serious injury in the 2025 meeting."},
+    {"a":"TOT", "b":"AVL", "w":4,"type":"modern", "note":"A 2024–25 top-four race that swung both ways: Spurs won 4-1 in November, Villa won 2-1 in February."},
+    {"a":"MCI", "b":"AVL", "w":4,"type":"modern", "note":"Villa beat City home and away in 2023–24 to shake up the title race."},
+    {"a":"ARS", "b":"BRE", "w":3,"type":"derby", "note":"London derby; Brentford won the first Premier League meeting between the clubs, 2-0 on the opening day of 2021–22."},
+    {"a":"TOT", "b":"BRE", "w":3,"type":"derby", "note":"A newer London derby since Brentford’s 2021 promotion, with several tight finishes."},
+    {"a":"FUL", "b":"CRY", "w":3,"type":"derby", "note":"South-west London derby between two clubs that have often been in the same division."},
+    {"a":"BHA", "b":"CHE", "w":3,"type":"modern", "note":"Recent meetings have been heated, and Moises Caicedo’s 2023 move from Brighton to Chelsea added an edge."},
+    {"a":"EVE", "b":"CHE", "w":3,"type":"modern", "note":"Low-key, but with several heated finishes, including a 2023 touchline row between Frank Lampard and Chelsea’s players."},
+    {"a":"COV", "b":"SUN", "w":3,"type":"historic", "note":"A 170-mile “rivalry” born on the final day of 1976–77, when Coventry’s result sent Sunderland down. Revived in League One in the 2010s."},
+    {"a":"NFO", "b":"AVL", "w":3,"type":"modern", "note":"Midlands rivals who have both pushed for Europe since 2023–24; Unai Emery called Forest “our rival now” in December 2024."}
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * La Liga (Spain) — 2026–27 season
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'laliga',
+  tab: 'La Liga',
+  title: 'La Liga rivalry graph',
+  season: '2026–27 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026–27 La Liga (Racing Santander, Deportivo and Málaga promoted). Rivalries compiled from the LALIGA derby list and Wikipedia’s survey of Spanish football rivalries.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 20 clubs in the 2026–27 La Liga are shown. Mallorca, Girona and Real Oviedo were relegated in 2025–26, so the Asturian derby and the Catalan derby against Girona are missing. Pick a club to see who it dislikes outside the league.'
+  ],
+  nodes: [
+    { id:'ATH', name:'Athletic',     full:'Athletic Club',        color:'#EE2523', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.2641, lon:-2.9494, region:'Basque Country (Bilbao)',        outside:['Eibar'] },
+    { id:'ATM', name:'Atlético',     full:'Atlético de Madrid',   color:'#CB3524', ring:'#FFFFFF', ink:'#FFFFFF', lat:40.4362, lon:-3.5995, region:'Community of Madrid',              outside:[] },
+    { id:'OSA', name:'Osasuna',      full:'CA Osasuna',           color:'#D91A2A', ring:'#0A346F', ink:'#FFFFFF', lat:42.7963, lon:-1.6370, region:'Navarre (Pamplona)',               outside:['Real Zaragoza','Eibar'] },
+    { id:'CEL', name:'Celta Vigo',   full:'RC Celta de Vigo',     color:'#8AC3EE', ring:'#FFFFFF', ink:'#0B1E3A', lat:42.2118, lon:-8.7401, region:'Galicia (Vigo)',                   outside:['Pontevedra'] },
+    { id:'ALA', name:'Alavés',       full:'Deportivo Alavés',     color:'#0057A8', ring:'#FFFFFF', ink:'#FFFFFF', lat:42.8371, lon:-2.6882, region:'Basque Country (Vitoria-Gasteiz)', outside:['Eibar'] },
+    { id:'ELC', name:'Elche',        full:'Elche CF',             color:'#FFFFFF', ring:'#007A3D', ink:'#006B32', lat:38.2669, lon:-0.6983, region:'Valencian Community (Elche)',      outside:['Real Murcia','Hércules'] },
+    { id:'BAR', name:'Barcelona',    full:'FC Barcelona',         color:'#A50044', ring:'#004D98', ink:'#FFFFFF', lat:41.3809, lon:2.1228,  region:'Catalonia (Barcelona)',           outside:['Girona'] },
+    { id:'GET', name:'Getafe',       full:'Getafe CF',            color:'#005999', ring:'#FFFFFF', ink:'#FFFFFF', lat:40.3258, lon:-3.7147, region:'Community of Madrid (Getafe)',    outside:['Leganés'] },
+    { id:'LEV', name:'Levante',      full:'Levante UD',           color:'#004D98', ring:'#A50044', ink:'#FFFFFF', lat:39.4947, lon:-0.3637, region:'Valencian Community (Valencia)',   outside:[] },
+    { id:'MAL', name:'Málaga',       full:'Málaga CF',            color:'#009EE2', ring:'#FFFFFF', ink:'#FFFFFF', lat:36.7349, lon:-4.4242, region:'Andalusia (Málaga)',              outside:['Granada','Cádiz','Córdoba'] },
+    { id:'RAC', name:'Racing',       full:'Racing de Santander',  color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.4764, lon:-3.7930, region:'Cantabria (Santander)',           outside:['Sporting Gijón','Real Oviedo','Gimnástica de Torrelavega'] },
+    { id:'RAY', name:'Rayo',         full:'Rayo Vallecano',       color:'#FFFFFF', ring:'#E53027', ink:'#C8102E', lat:40.3919, lon:-3.6586, region:'Community of Madrid (Vallecas)',   outside:['Leganés'] },
+    { id:'DEP', name:'Deportivo',    full:'Deportivo La Coruña',  color:'#0055A4', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.3687, lon:-8.4175, region:'Galicia (A Coruña)',               outside:[] },
+    { id:'ESP', name:'Espanyol',     full:'RCD Espanyol',         color:'#007FC8', ring:'#FFFFFF', ink:'#FFFFFF', lat:41.3475, lon:2.0757,  region:'Catalonia (Cornellà de Llobregat)', outside:['Girona','Gimnàstic de Tarragona'] },
+    { id:'BET', name:'Real Betis',   full:'Real Betis',           color:'#0BB363', ring:'#FFFFFF', ink:'#FFFFFF', lat:37.3564, lon:-5.9814, region:'Andalusia (Seville)',             outside:['Cádiz','Córdoba'] },
+    { id:'RMA', name:'Real Madrid',  full:'Real Madrid',          color:'#FFFFFF', ring:'#00529F', ink:'#0B1E3A', lat:40.4531, lon:-3.6883, region:'Community of Madrid',              outside:[] },
+    { id:'RSO', name:'Real Sociedad',full:'Real Sociedad',        color:'#0067B1', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.3013, lon:-1.9736, region:'Basque Country (San Sebastián)',  outside:['Eibar'] },
+    { id:'SEV', name:'Sevilla',      full:'Sevilla FC',           color:'#FFFFFF', ring:'#D4001F', ink:'#B0001A', lat:37.3841, lon:-5.9705, region:'Andalusia (Seville)',             outside:[] },
+    { id:'VAL', name:'Valencia',     full:'Valencia CF',          color:'#FFFFFF', ring:'#FF6B00', ink:'#111111', lat:39.4747, lon:-0.3583, region:'Valencian Community (Valencia)',   outside:[] },
+    { id:'VIL', name:'Villarreal',   full:'Villarreal CF',        color:'#FFE667', ring:'#005187', ink:'#0B2A4A', lat:39.9441, lon:-0.1033, region:'Valencian Community (Villarreal)', outside:[] }
+  ],
+  links: [
+    { a:'RMA', b:'BAR', w:10, type:'historic', name:'El Clásico', note:'The most watched club fixture in world football: a clash of Castile and Catalonia that has shaped Spanish politics, culture and the title race for more than a century.' },
+    { a:'SEV', b:'BET', w:10, type:'derby', name:'El Gran Derbi', note:'The Seville derby, first played in 1915, splits the city along class lines: Sevilla from the Nervión district, Betis from Heliopolis.' },
+    { a:'RMA', b:'ATM', w:9, type:'derby', name:'El Derbi de Madrid', note:'The Madrid derby, first played in 1905. Real Madrid beat Atlético in the 2014 and 2016 Champions League finals, in Lisbon and Milan.' },
+    { a:'BAR', b:'ESP', w:8, type:'derby', name:'Derbi barceloní', note:'The Barcelona derby. Espanyol were the city’s first Spanish champions, in 1929, and their ground in Cornellà is a few miles from the Camp Nou.' },
+    { a:'ATH', b:'RSO', w:8, type:'derby', name:'Euskal derbia', note:'The Basque derby between two cities 80 km apart. Real Sociedad’s 1980–81 title was sealed on the final day by beating Athletic at home.' },
+    { a:'CEL', b:'DEP', w:8, type:'derby', name:'O noso derbi', note:'The Galician derby between Vigo and A Coruña, the region’s two biggest cities. It was the standout fixture of the late 1990s and early 2000s, when Deportivo’s “Super Depor” side were title contenders.' },
+    { a:'VAL', b:'LEV', w:7, type:'derby', name:'Derbi de València', note:'The Valencia derby between the city’s two historic clubs, whose grounds are barely three kilometres apart.' },
+    { a:'RMA', b:'ATH', w:7, type:'historic', name:'El Viejo Clásico', note:'The old classic: Athletic were the first club to win the league, in 1930, and this was the biggest fixture in Spain before El Clásico took over.' },
+    { a:'BAR', b:'ATM', w:7, type:'historic', name:'El Otro Clásico', note:'The “other Clásico” has grown with the clubs’ Champions League meetings: Atlético won the 2014 quarter-final and Barcelona the 2016 quarter-final.' },
+    { a:'ATM', b:'SEV', w:6, type:'historic', note:'A rivalry born on the last day of 2009–10, when Sevilla took the fourth Champions League place on head-to-head after finishing level on points with Atlético. Atlético won the Spanish Super Cup against them a few months later.' },
+    { a:'ATH', b:'ALA', w:6, type:'derby', name:'Basque derby', note:'The Basque derby Alavés fans care about most, between neighbours barely 60 km apart.' },
+    { a:'RSO', b:'ALA', w:5, type:'derby', name:'Basque derby', note:'The Gipuzkoa–Araba derby between San Sebastián and Vitoria-Gasteiz, 100 km apart.' },
+    { a:'OSA', b:'ATH', w:5, type:'derby', note:'Osasuna against the biggest Basque club, across the Navarre–Basque border.' },
+    { a:'OSA', b:'RSO', w:4, type:'derby', note:'A border derby between Pamplona and San Sebastián, two cities 80 km apart.' },
+    { a:'OSA', b:'ALA', w:4, type:'derby', note:'Navarre against Araba, between two cities 90 km apart.' },
+    { a:'BAR', b:'SEV', w:6, type:'historic', note:'Barcelona beat Sevilla in the 2016 Copa del Rey final and the 2015 UEFA Super Cup, the latter a 5–4 thriller in Tbilisi.' },
+    { a:'BAR', b:'ATH', w:6, type:'historic', note:'Athletic beat Barcelona 5–1 in the 2015 Copa del Rey final, and Barcelona won the 2021 final between the clubs 4–0.' },
+    { a:'RMA', b:'SEV', w:5, type:'historic', note:'Real Madrid beat Sevilla 3–1 in the 2016 Champions League final in Milan, and Sevilla won the 2018 Copa del Rey final between the clubs 3–2.' },
+    { a:'BAR', b:'VAL', w:5, type:'historic', note:'Valencia beat Barcelona 2–1 in the 2019 Copa del Rey final, and their meetings have produced some of the league’s most dramatic finishes.' },
+    { a:'RMA', b:'VAL', w:5, type:'historic', note:'Real Madrid beat Valencia 3–0 in the 2000 Champions League final in Paris, the start of the Galáctico era.' },
+    { a:'ATM', b:'ATH', w:5, type:'historic', note:'Atlético beat Athletic 3–0 in the 2012 Europa League final in Bucharest.' },
+    { a:'RAC', b:'ATH', w:5, type:'derby', name:'Derbi del Cantábrico', note:'The Cantabrian derby between Santander and Bilbao, the two biggest clubs on the north coast.' },
+    { a:'RAY', b:'GET', w:5, type:'derby', name:'Derbi del sur de Madrid', note:'The south Madrid derby between two working-class clubs from the capital’s southern suburbs.' },
+    { a:'BET', b:'VAL', w:4, type:'historic', note:'Valencia beat Betis 2–1 in the 2019 Copa del Rey final, their first major trophy in 11 years.' },
+    { a:'SEV', b:'VAL', w:4, type:'historic', note:'Sevilla knocked Valencia out of the 2006–07 UEFA Cup, and Valencia edged their 2019–20 Champions League last-16 tie 4–3 on aggregate.' },
+    { a:'RMA', b:'DEP', w:4, type:'historic', note:'Deportivo led the 1999–2000 title race for most of the spring before losing it on the final day, and Real Madrid beat them in the 2001–02 Champions League quarter-finals.' },
+    { a:'RAC', b:'CEL', w:4, type:'derby', note:'A Galician–Cantabrian derby between two clubs that have often shared a division.' },
+    { a:'MAL', b:'SEV', w:4, type:'derby', note:'An Andalusian derby between the two provinces’ biggest clubs.' },
+    { a:'ELC', b:'VAL', w:4, type:'derby', name:'Derbi de la Comunitat', note:'A derby within the Valencian Community between Elche and the region’s biggest club.' },
+    { a:'VAL', b:'VIL', w:4, type:'derby', name:'Derbi de la Comunitat', note:'The Valencian Community derby between the region’s two most successful clubs.' },
+    { a:'RAC', b:'DEP', w:3, type:'derby', note:'Two north-west coastal clubs who have met in promotion battles and in the top flight.' },
+    { a:'MAL', b:'BET', w:3, type:'derby', note:'An Andalusian derby between Málaga and Seville, the region’s two biggest football cities.' },
+    { a:'ELC', b:'LEV', w:3, type:'derby', note:'Two clubs from the Valencian Community, 140 km apart, who have often fought over promotion.' },
+    { a:'ELC', b:'VIL', w:3, type:'derby', note:'A Valencian derby that has often decided promotion and Copa del Rey ties.' },
+    { a:'RAY', b:'ATM', w:3, type:'derby', note:'A Madrid derby between Vallecas, the capital’s most politically committed club, and Atlético.' },
+    { a:'RAY', b:'RMA', w:3, type:'derby', note:'A city derby that rarely flares, but Rayo’s refusal to move a 2015 fixture to help Real Madrid’s Champions League campaign made national headlines.' },
+    { a:'GET', b:'ATM', w:3, type:'derby', note:'A derby between Getafe and their neighbours from across the capital.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Ligue 1 (France) — 2026–27 season
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'ligue1',
+  tab: 'Ligue 1',
+  title: 'Ligue 1 rivalry graph',
+  season: '2026–27 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026–27 Ligue 1 (Troyes and Le Mans promoted). Rivalries compiled from the LFP’s list of French derbies and Wikipedia’s survey of French football rivalries.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 18 clubs in the 2026–27 Ligue 1 are shown. Metz and Nantes were relegated in 2025–26, so the Derby de la Lorraine and the Breton derby against Nantes are missing; Saint-Étienne, Bordeaux and Montpellier are also outside the top flight. Pick a club to see who it dislikes outside the league.'
+  ],
+  nodes: [
+    { id:'ANG', name:'Angers',      full:'Angers SCO',             color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:47.4600, lon:-0.5310, region:'Pays de la Loire (Angers)',       outside:['Nantes','Laval','Tours'] },
+    { id:'AUX', name:'Auxerre',     full:'AJ Auxerre',             color:'#FFFFFF', ring:'#005CA9', ink:'#005CA9', lat:47.7856, lon:3.5883,  region:'Burgundy (Auxerre)',              outside:['Dijon','Nancy'] },
+    { id:'BRE', name:'Brest',       full:'Stade Brestois 29',      color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.4029, lon:-4.4617, region:'Brittany (Brest)',                outside:['Guingamp','Nantes'] },
+    { id:'HAC', name:'Le Havre',    full:'Le Havre AC',            color:'#0B1F4D', ring:'#7EC8E3', ink:'#FFFFFF', lat:49.4989, lon:0.1697,  region:'Normandy (Le Havre)',            outside:['Caen','Rouen'] },
+    { id:'LMA', name:'Le Mans',     full:'Le Mans FC',             color:'#E30613', ring:'#FFD100', ink:'#FFFFFF', lat:47.9556, lon:0.2075,  region:'Pays de la Loire (Le Mans)',     outside:['Laval','Tours'] },
+    { id:'RCL', name:'Lens',        full:'RC Lens',                color:'#EC1C24', ring:'#FFF200', ink:'#FFFFFF', lat:50.4327, lon:2.8148,  region:'Hauts-de-France (Lens)',         outside:['Arras','Valenciennes'] },
+    { id:'LIL', name:'Lille',       full:'LOSC Lille',             color:'#E01E13', ring:'#1D2342', ink:'#FFFFFF', lat:50.6120, lon:3.1304,  region:'Hauts-de-France (Lille)',        outside:['Valenciennes','Amiens'] },
+    { id:'FCL', name:'Lorient',     full:'FC Lorient',             color:'#F36F21', ring:'#111111', ink:'#FFFFFF', lat:47.7489, lon:-3.3692, region:'Brittany (Lorient)',              outside:['Guingamp','Nantes'] },
+    { id:'OL',  name:'Lyon',        full:'Olympique Lyonnais',     color:'#FFFFFF', ring:'#1B3E88', ink:'#1B3E88', lat:45.7653, lon:4.9822,  region:'Auvergne-Rhône-Alpes (Lyon)',   outside:['Saint-Étienne','Grenoble'] },
+    { id:'OM',  name:'Marseille',   full:'Olympique de Marseille', color:'#FFFFFF', ring:'#2FAEE0', ink:'#0B2A4A', lat:43.2699, lon:5.3959,  region:'Provence (Marseille)',           outside:['Saint-Étienne','Bordeaux'] },
+    { id:'ASM', name:'Monaco',      full:'AS Monaco',              color:'#E51B24', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.7276, lon:7.4155,  region:'Monaco (Côte d’Azur)',           outside:[] },
+    { id:'NIC', name:'Nice',        full:'OGC Nice',               color:'#D4001A', ring:'#111111', ink:'#FFFFFF', lat:43.7046, lon:7.1927,  region:'Côte d’Azur (Nice)',             outside:[] },
+    { id:'PFC', name:'Paris FC',    full:'Paris FC',               color:'#0B2A5B', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.8430, lon:2.2527,  region:'Île-de-France (Paris)',          outside:['Red Star','Créteil'] },
+    { id:'PSG', name:'Paris SG',    full:'Paris Saint-Germain',    color:'#004170', ring:'#DA291C', ink:'#FFFFFF', lat:48.8414, lon:2.2530,  region:'Île-de-France (Paris)',          outside:[] },
+    { id:'REN', name:'Rennes',      full:'Stade Rennais',          color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:48.1073, lon:-1.7127, region:'Brittany (Rennes)',              outside:['Nantes','Guingamp'] },
+    { id:'STR', name:'Strasbourg',  full:'RC Strasbourg Alsace',   color:'#0072CE', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.5601, lon:7.7551,  region:'Grand Est (Strasbourg)',         outside:['Metz','Nancy','Mulhouse'] },
+    { id:'TFC', name:'Toulouse',    full:'Toulouse FC',            color:'#6C3B9E', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.5833, lon:1.4342,  region:'Occitanie (Toulouse)',           outside:['Bordeaux','Montpellier','Nîmes','Saint-Étienne'] },
+    { id:'EST', name:'Troyes',      full:'ESTAC Troyes',           color:'#0055A4', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.3073, lon:4.0987,  region:'Grand Est (Troyes)',             outside:['Reims','Nancy','Sedan'] }
+  ],
+  links: [
+    { a:'PSG', b:'OM',  w:10, type:'historic', name:'Le Classique', note:'France’s biggest fixture. It began with PSG’s first competitive game, a 1–1 draw with Marseille in 1971, and grew through the title battles and the 1993 match-fixing scandal that cost Marseille the league.' },
+    { a:'OL',  b:'OM',  w:9,  type:'historic', name:'Choc de la Ligue', note:'The “Olympico” between France’s two most decorated provincial clubs, which became a title rivalry in the 2000s when Lyon’s seven straight titles were chased by Marseille.' },
+    { a:'RCL', b:'LIL', w:8,  type:'derby',    name:'Derby du Nord', note:'The northern derby between Lens and Lille, barely 30 km apart. It is one of French football’s most volatile fixtures, with repeated crowd trouble.' },
+    { a:'PSG', b:'PFC', w:7,  type:'derby',    name:'Derby de Paris', note:'The Paris derby. Paris FC and Paris Saint-Germain were one club until the 1972 split, they last met in the league in 1979, and their grounds are barely 300 metres apart.' },
+    { a:'ASM', b:'NIC', w:7,  type:'derby',    name:'Derby de la Côte d’Azur', note:'The Côte d’Azur derby between Monaco and Nice, 20 km apart.' },
+    { a:'PSG', b:'OL',  w:6,  type:'historic', note:'The capital against the provinces’ most successful club: Lyon’s seven titles and PSG’s Qatari-era dominance made this the league’s main event of the 2010s.' },
+    { a:'OM',  b:'NIC', w:6,  type:'derby',    name:'Derby de la Provence', note:'The Provence derby between Marseille and Nice, the region’s two biggest cities.' },
+    { a:'REN', b:'FCL', w:6,  type:'derby',    name:'Derby breton', note:'The Breton derby between Rennes and Lorient, the two clubs that have fought over the region’s bragging rights since Lorient’s rise in the 2000s.' },
+    { a:'REN', b:'BRE', w:5,  type:'derby',    name:'Derby breton', note:'The Breton derby between the region’s two biggest clubs.' },
+    { a:'ANG', b:'LMA', w:5,  type:'derby',    name:'Derby du Maine', note:'The Maine derby between Angers and Le Mans, 90 km apart, returns to the top flight with Le Mans’ promotion.' },
+    { a:'PSG', b:'LIL', w:5,  type:'modern',   note:'Lille pipped PSG to the 2020–21 title by a single point, and their meetings have been among the most competitive of the PSG era.' },
+    { a:'OL',  b:'ASM', w:4,  type:'modern',   note:'Lyon and Monaco were the two powers of the early 2000s: Monaco won the 2000 title and Lyon then took seven in a row, with Monaco usually the chasing side.' },
+    { a:'FCL', b:'BRE', w:4,  type:'derby',    name:'Derby breton', note:'The Breton derby between two coastal clubs 110 km apart.' },
+    { a:'AUX', b:'EST', w:4,  type:'derby',    name:'Derby de Bourgogne', note:'The Burgundy derby between Auxerre and Troyes, 100 km apart. This is their first top-flight meeting since 2016.' },
+    { a:'PSG', b:'ASM', w:4,  type:'modern',   note:'Monaco won the 2016–17 title by beating PSG 2–0 at the Parc des Princes, and the fixture has been a regular top-of-the-table meeting since.' },
+    { a:'ANG', b:'REN', w:3,  type:'derby',    note:'A derby of the west between Angers and Rennes, two clubs that have often been in the same division.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Bundesliga (Germany) — 2026–27 season
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'bundesliga',
+  tab: 'Bundesliga',
+  title: 'Bundesliga rivalry graph',
+  season: '2026–27 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026–27 Bundesliga (Schalke 04, Elversberg and Paderborn promoted). Rivalries compiled from Wikipedia’s survey of German football rivalries and the clubs’ own derby histories.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 18 clubs in the 2026–27 Bundesliga are shown. Wolfsburg, Heidenheim and St. Pauli were relegated in 2025–26, so the Hamburg derby is missing; Hertha BSC, Kaiserslautern, Nürnberg, Fortuna Düsseldorf and 1860 Munich are also outside the top flight. Pick a club to see who it dislikes outside the league.'
+  ],
+  nodes: [
+    { id:'BAY', name:'Bayern',       full:'FC Bayern München',          color:'#DC052D', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.2188, lon:11.6247, region:'Bavaria (Munich)',                     outside:['1860 Munich','1. FC Nürnberg'] },
+    { id:'BVB', name:'Dortmund',     full:'Borussia Dortmund',          color:'#FDE100', ring:'#111111', ink:'#111111', lat:51.4926, lon:7.4519,  region:'North Rhine-Westphalia (Ruhr)',      outside:['Bochum','Duisburg'] },
+    { id:'RBL', name:'RB Leipzig',   full:'RB Leipzig',                 color:'#FFFFFF', ring:'#DD0741', ink:'#DD0741', lat:51.3459, lon:12.3483, region:'Saxony (Leipzig)',                     outside:['Dynamo Dresden','Lokomotive Leipzig'] },
+    { id:'VFB', name:'Stuttgart',    full:'VfB Stuttgart',              color:'#FFFFFF', ring:'#E32219', ink:'#E32219', lat:48.7923, lon:9.2321,  region:'Baden-Württemberg (Stuttgart)',       outside:['Karlsruher SC','Stuttgarter Kickers'] },
+    { id:'TSG', name:'Hoffenheim',   full:'TSG 1899 Hoffenheim',        color:'#1C63B7', ring:'#FFFFFF', ink:'#FFFFFF', lat:49.2385, lon:8.8875,  region:'Baden-Württemberg (Sinsheim)',        outside:['Karlsruher SC','1. FC Kaiserslautern'] },
+    { id:'B04', name:'Leverkusen',   full:'Bayer 04 Leverkusen',        color:'#E32221', ring:'#111111', ink:'#FFFFFF', lat:51.0382, lon:7.0022,  region:'North Rhine-Westphalia (Rhineland)',  outside:['Fortuna Düsseldorf'] },
+    { id:'SCF', name:'Freiburg',     full:'SC Freiburg',                color:'#D4001A', ring:'#111111', ink:'#FFFFFF', lat:48.0211, lon:7.8298,  region:'Baden-Württemberg (Freiburg)',        outside:['Karlsruher SC'] },
+    { id:'SGE', name:'Frankfurt',    full:'Eintracht Frankfurt',        color:'#E1000F', ring:'#111111', ink:'#FFFFFF', lat:50.0686, lon:8.6455,  region:'Hesse (Frankfurt)',                   outside:['Kickers Offenbach','1. FC Kaiserslautern'] },
+    { id:'FCA', name:'Augsburg',     full:'FC Augsburg',                color:'#FFFFFF', ring:'#BA3733', ink:'#BA3733', lat:48.3231, lon:10.8861, region:'Bavaria (Augsburg)',                   outside:['1860 Munich'] },
+    { id:'M05', name:'Mainz 05',     full:'1. FSV Mainz 05',            color:'#C3141E', ring:'#FFFFFF', ink:'#FFFFFF', lat:49.9839, lon:8.2243,  region:'Rhineland-Palatinate (Mainz)',        outside:['1. FC Kaiserslautern'] },
+    { id:'FCU', name:'Union Berlin', full:'1. FC Union Berlin',         color:'#D4001A', ring:'#F5D000', ink:'#FFFFFF', lat:52.4571, lon:13.5680, region:'Berlin',                              outside:['Hertha BSC','Dynamo Dresden','Hansa Rostock'] },
+    { id:'BMG', name:'Gladbach',     full:'Borussia Mönchengladbach',   color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:51.1745, lon:6.3855,  region:'North Rhine-Westphalia (Rhineland)',  outside:['Fortuna Düsseldorf'] },
+    { id:'HSV', name:'Hamburger SV', full:'Hamburger SV',               color:'#0A3F86', ring:'#FFFFFF', ink:'#FFFFFF', lat:53.5871, lon:9.8986,  region:'Hamburg',                             outside:['FC St. Pauli'] },
+    { id:'KOE', name:'Köln',         full:'1. FC Köln',                 color:'#FFFFFF', ring:'#ED1C24', ink:'#ED1C24', lat:50.9335, lon:6.8751,  region:'North Rhine-Westphalia (Cologne)',    outside:['Fortuna Düsseldorf'] },
+    { id:'SVW', name:'Werder',       full:'SV Werder Bremen',           color:'#1D9053', ring:'#FFFFFF', ink:'#FFFFFF', lat:53.0664, lon:8.8376,  region:'Bremen',                              outside:[] },
+    { id:'S04', name:'Schalke 04',   full:'FC Schalke 04',              color:'#004D9D', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.5546, lon:7.0676,  region:'North Rhine-Westphalia (Ruhr)',      outside:['Bochum','Rot-Weiss Essen'] },
+    { id:'SVE', name:'Elversberg',   full:'SV Elversberg',              color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:49.3189, lon:7.1219,  region:'Saarland (Spiesen-Elversberg)',       outside:['1. FC Saarbrücken','1. FC Kaiserslautern'] },
+    { id:'SCP', name:'Paderborn',    full:'SC Paderborn 07',            color:'#005CA9', ring:'#111111', ink:'#FFFFFF', lat:51.7145, lon:8.7470,  region:'North Rhine-Westphalia (East Westphalia)', outside:['Arminia Bielefeld'] }
+  ],
+  links: [
+    { a:'BAY', b:'BVB', w:10, type:'historic', name:'Der Klassiker', note:'Germany’s biggest fixture: Bayern against the only club that has consistently challenged their dominance, including the 2013 Champions League final.' },
+    { a:'BVB', b:'S04', w:10, type:'derby',    name:'Revierderby', note:'The Ruhr derby between the two most successful clubs of Germany’s industrial heartland, first played in 1925. The sides have met more than 150 times, and the fixture has repeatedly been marred by crowd trouble.' },
+    { a:'HSV', b:'SVW', w:9,  type:'derby',    name:'Nordderby', note:'The northern derby between Germany’s two most successful Hanseatic clubs, and the most played derby in Bundesliga history.' },
+    { a:'KOE', b:'BMG', w:8,  type:'derby',    name:'Rheinderby', note:'The Rhine derby, first played in 1950, between two clubs whose grounds are about 55 km apart.' },
+    { a:'BAY', b:'HSV', w:7,  type:'historic', name:'Nord-Süd-Gipfel', note:'The north–south summit: for decades the Bundesliga’s most evocative fixture, pitting the record champions against the north’s only European champions (1983).' },
+    { a:'BAY', b:'SVW', w:7,  type:'historic', name:'Nord-Süd Klassiker', note:'The north–south classic between the record champions and the north’s most successful club. It is the most frequently played fixture in Bundesliga history.' },
+    { a:'SGE', b:'M05', w:7,  type:'derby',    name:'Rhein-Main-Derby', note:'The Rhine–Main derby between Frankfurt and Mainz, 40 km apart, with two of Germany’s most vocal fan scenes.' },
+    { a:'BAY', b:'VFB', w:6,  type:'historic', name:'Südderby', note:'The southern derby between Bavaria and Swabia, and a fixture that has produced some of the Bundesliga’s most dramatic finishes.' },
+    { a:'BAY', b:'S04', w:6,  type:'historic', note:'Schalke were minutes from the 2001 title when Patrik Andersson scored the winner for Bayern in Gelsenkirchen. Bayern also beat Schalke 4–0 in the 2020 DFB-Pokal final.' },
+    { a:'BVB', b:'BMG', w:6,  type:'derby',    name:'Borussen-Derby', note:'The Borussia derby between two clubs that share a name, and a rivalry that peaked when both were title contenders in the 1970s and 1980s.' },
+    { a:'KOE', b:'B04', w:6,  type:'derby',    name:'Rheinderby', note:'The second Rhine derby: Köln against Leverkusen, two clubs from the same region whose fans have no love lost.' },
+    { a:'VFB', b:'SCF', w:5,  type:'derby',    name:'Baden-Schwaben-Derby', note:'The Baden–Swabia derby between Stuttgart and Freiburg, the two biggest clubs of Baden-Württemberg.' },
+    { a:'B04', b:'BAY', w:5,  type:'modern',   note:'Leverkusen’s unbeaten 2023–24 title win was the first time Bayern had been dethroned in 11 years; Bayern then beat them in the 2025 Supercup.' },
+    { a:'VFB', b:'TSG', w:4,  type:'derby',    note:'A Baden-Württemberg derby between Stuttgart and Hoffenheim, 90 km apart, that has become one of the league’s more ill-tempered regional fixtures.' },
+    { a:'BMG', b:'B04', w:4,  type:'derby',    name:'Rheinland-Derby', note:'A Rhineland derby between two neighbours 30 km apart.' },
+    { a:'FCA', b:'VFB', w:4,  type:'derby',    name:'Schwabenderby', note:'The Swabian derby between Augsburg and Stuttgart, the two biggest clubs of the Swabian-speaking lands.' },
+    { a:'RBL', b:'BVB', w:4,  type:'modern',   note:'Dortmund beat Leipzig 2–1 in the 2017 DFB-Pokal final, and the two have repeatedly fought over the top four since Leipzig’s promotion in 2016.' },
+    { a:'RBL', b:'BAY', w:4,  type:'modern',   note:'Leipzig won the 2023 DFL Supercup 3–0 against Bayern, and the fixture has become the Bundesliga’s newest competitive rivalry.' },
+    { a:'B04', b:'BVB', w:4,  type:'modern',   note:'Leverkusen and Dortmund have been the two most consistent challengers to Bayern in the 2020s, and their meetings have repeatedly gone against the form book.' },
+    { a:'SCF', b:'TSG', w:3,  type:'derby',    note:'A Baden derby between two clubs 130 km apart who have often traded places in the table.' },
+    { a:'FCA', b:'BAY', w:3,  type:'derby',    note:'A Bavarian derby in name only: Augsburg’s real hatred is reserved for 1860 Munich, who are not in the Bundesliga.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Serie A (Italy) — 2026–27 season
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'seriea',
+  tab: 'Serie A',
+  title: 'Serie A rivalry graph',
+  season: '2026–27 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026–27 Serie A (Venezia, Frosinone and Monza promoted). Rivalries compiled from the Lega Serie A’s list of derbies and Wikipedia’s survey of Italian football rivalries.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 20 clubs in the 2026–27 Serie A are shown. Cremonese, Hellas Verona and Pisa were relegated in 2025–26, and Sampdoria, Palermo, Bari, Salernitana and Padova are outside the top flight, so the Derby della Lanterna and several southern derbies are missing. Pick a club to see who it dislikes outside the league.'
+  ],
+  nodes: [
+    { id:'ATA', name:'Atalanta',   full:'Atalanta BC',          color:'#1E71B8', ring:'#111111', ink:'#FFFFFF', lat:45.7089, lon:9.6808,  region:'Lombardy (Bergamo)',               outside:['Brescia'] },
+    { id:'BOL', name:'Bologna',    full:'Bologna FC',           color:'#1A2F48', ring:'#A21C26', ink:'#FFFFFF', lat:44.4923, lon:11.3096, region:'Emilia-Romagna (Bologna)',         outside:['Modena','SPAL'] },
+    { id:'CAG', name:'Cagliari',   full:'Cagliari Calcio',      color:'#A50021', ring:'#0B1F4D', ink:'#FFFFFF', lat:39.2000, lon:9.1372,  region:'Sardinia (Cagliari)',              outside:['Palermo'] },
+    { id:'COM', name:'Como',       full:'Como 1907',            color:'#0054A6', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.8131, lon:9.0761,  region:'Lombardy (Como)',                  outside:['Lecco','Varese'] },
+    { id:'FIO', name:'Fiorentina', full:'ACF Fiorentina',       color:'#482E92', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.7808, lon:11.2822, region:'Tuscany (Florence)',               outside:['Siena','Empoli','Pisa'] },
+    { id:'FRO', name:'Frosinone',  full:'Frosinone Calcio',     color:'#FFD100', ring:'#0054A6', ink:'#0B2A4A', lat:41.6341, lon:13.3218, region:'Lazio (Frosinone)',                outside:['Benevento','Latina'] },
+    { id:'GEN', name:'Genoa',      full:'Genoa CFC',            color:'#A6192E', ring:'#0B1F4D', ink:'#FFFFFF', lat:44.4164, lon:8.9526,  region:'Liguria (Genoa)',                  outside:['Sampdoria'] },
+    { id:'INT', name:'Inter',      full:'Inter Milan',          color:'#010E80', ring:'#111111', ink:'#FFFFFF', lat:45.4781, lon:9.1240,  region:'Lombardy (Milan)',                 outside:[] },
+    { id:'JUV', name:'Juventus',   full:'Juventus',             color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:45.1096, lon:7.6413,  region:'Piedmont (Turin)',                 outside:[] },
+    { id:'LAZ', name:'Lazio',      full:'SS Lazio',             color:'#87D8F7', ring:'#FFFFFF', ink:'#0B2A4A', lat:41.9341, lon:12.4547, region:'Lazio (Rome)',                     outside:[] },
+    { id:'LEC', name:'Lecce',      full:'US Lecce',             color:'#FFD400', ring:'#D4001A', ink:'#0B2A4A', lat:40.3652, lon:18.2079, region:'Apulia (Lecce)',                   outside:['Bari','Salernitana','Foggia'] },
+    { id:'MIL', name:'Milan',      full:'AC Milan',             color:'#FB090B', ring:'#111111', ink:'#FFFFFF', lat:45.4781, lon:9.1240,  region:'Lombardy (Milan)',                 outside:[] },
+    { id:'MON', name:'Monza',      full:'AC Monza',             color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.5831, lon:9.3081,  region:'Lombardy (Monza)',                 outside:['Lecco'] },
+    { id:'NAP', name:'Napoli',     full:'SSC Napoli',           color:'#12A0D7', ring:'#FFFFFF', ink:'#0B2A4A', lat:40.8280, lon:14.1930, region:'Campania (Naples)',                outside:['Salernitana','Avellino'] },
+    { id:'PAR', name:'Parma',      full:'Parma Calcio',         color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:44.7949, lon:10.3385, region:'Emilia-Romagna (Parma)',           outside:['Modena','Reggiana'] },
+    { id:'ROM', name:'Roma',       full:'AS Roma',              color:'#8E1F2F', ring:'#F0BC42', ink:'#FFFFFF', lat:41.9341, lon:12.4547, region:'Lazio (Rome)',                     outside:[] },
+    { id:'SAS', name:'Sassuolo',   full:'US Sassuolo',          color:'#00A650', ring:'#111111', ink:'#FFFFFF', lat:44.7145, lon:10.6491, region:'Emilia-Romagna (Reggio Emilia)',   outside:['Modena','Reggiana'] },
+    { id:'TOR', name:'Torino',     full:'Torino FC',            color:'#8A1E03', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.0416, lon:7.6503,  region:'Piedmont (Turin)',                 outside:[] },
+    { id:'UDI', name:'Udinese',    full:'Udinese Calcio',       color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:46.0815, lon:13.2001, region:'Friuli-Venezia Giulia (Udine)',     outside:['Triestina'] },
+    { id:'VEN', name:'Venezia',    full:'Venezia FC',           color:'#111111', ring:'#F36F21', ink:'#FFFFFF', lat:45.4370, lon:12.3637, region:'Veneto (Venice)',                  outside:['Padova','Hellas Verona','Treviso'] }
+  ],
+  links: [
+    { a:'INT', b:'MIL', w:10, type:'derby',    name:'Derby della Madonnina', note:'The Milan derby, named after the Madonnina statue atop the Duomo. The two clubs share the San Siro and have won ten European Cups between them.' },
+    { a:'ROM', b:'LAZ', w:10, type:'derby',    name:'Derby della Capitale', note:'The Rome derby, the most intense in Italy: the clubs share the Stadio Olimpico and the city is split along political and social lines.' },
+    { a:'JUV', b:'TOR', w:9,  type:'derby',    name:'Derby della Mole', note:'The Turin derby, named after the Mole Antonelliana. Torino were Italy’s dominant side before the 1949 Superga air disaster.' },
+    { a:'INT', b:'JUV', w:9,  type:'historic', name:'Derby d’Italia', note:'The derby of Italy, first played in 1909, and the country’s biggest non-city rivalry: the two clubs have won more than 50 league titles between them.' },
+    { a:'MIL', b:'JUV', w:8,  type:'historic', note:'Italy’s two most decorated clubs. Milan beat Juventus on penalties in the 2003 Champions League final in Manchester.' },
+    { a:'NAP', b:'ROM', w:7,  type:'historic', name:'Derby del Sole', note:'The derby of the sun between Naples and Rome. It is the south’s biggest fixture and has produced some of Serie A’s most dramatic finishes.' },
+    { a:'NAP', b:'JUV', w:7,  type:'historic', note:'The rivalry that defined the late 1980s, when Maradona’s Napoli beat Juventus to the 1986–87 title, and it has been renewed by the clubs’ recent title fights.' },
+    { a:'FIO', b:'JUV', w:6,  type:'historic', note:'A rivalry that runs deeper than geography: the 1990s title fights, the 2006 Calciopoli scandal that relegated Fiorentina, and a string of acrimonious transfers.' },
+    { a:'BOL', b:'PAR', w:5,  type:'derby',    name:'Derby dell’Emilia', note:'The Emilia derby between Bologna and Parma, 90 km apart, two of the region’s most historic clubs.' },
+    { a:'FIO', b:'BOL', w:5,  type:'historic', name:'Derby dell’Appennino', note:'The Apennine derby between Florence and Bologna, the two cities on either side of the mountain range.' },
+    { a:'INT', b:'NAP', w:5,  type:'modern',   note:'The 2017–18 title race, when Napoli’s 91 points were not enough, and a run of bad-tempered meetings in the 2020s.' },
+    { a:'MIL', b:'NAP', w:5,  type:'modern',   note:'Milan beat Napoli in the 2022–23 Champions League quarter-finals, and the two have been regular top-four rivals since.' },
+    { a:'ATA', b:'BOL', w:4,  type:'modern',   note:'Two of the league’s best-run provincial clubs, whose meetings have decided Champions League places in the 2020s.' },
+    { a:'JUV', b:'ROM', w:4,  type:'historic', note:'A rivalry from the 1980s title races, when Juventus pipped Roma to the 1983–84 scudetto by beating them on the final day, and it was renewed in the 2010s.' },
+    { a:'JUV', b:'LAZ', w:4,  type:'historic', note:'The 1999–2000 title race was decided on the final day, when Lazio won the scudetto and Juventus lost in the Perugia snow. Lazio also beat Juventus 3–2 in the 2000 Italian Cup final.' },
+    { a:'BOL', b:'SAS', w:3,  type:'derby',    note:'A regional derby between Bologna and Sassuolo, two clubs from Emilia-Romagna.' },
+    { a:'PAR', b:'SAS', w:3,  type:'derby',    note:'A regional derby between Parma and Sassuolo, 30 km apart.' },
+    { a:'COM', b:'MIL', w:3,  type:'derby',    note:'A Lombard derby that has grown since Como’s promotion, with Milan the nearest big-city rival.' },
+    { a:'COM', b:'ATA', w:3,  type:'derby',    note:'A Lombard derby between Como and Bergamo, 50 km apart.' },
+    { a:'COM', b:'MON', w:3,  type:'derby',    note:'A Lombard derby between two neighbouring provinces.' },
+    { a:'MON', b:'MIL', w:3,  type:'derby',    note:'Monza is a Milanese suburb, and the fixture has become a regular Lombard derby since Monza’s 2022 promotion.' },
+    { a:'MON', b:'ATA', w:3,  type:'derby',    note:'A Lombard derby between Monza and Bergamo, 40 km apart.' },
+    { a:'UDI', b:'VEN', w:3,  type:'derby',    note:'A north-east derby between Udine and Venice, two of the biggest clubs in Italy’s north-east.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Liga Profesional de Fútbol (Argentina) — 2026 season (Apertura + Clausura)
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'argentina',
+  tab: 'Argentina',
+  title: 'Argentine Liga Profesional rivalry graph',
+  season: '2026 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026 Liga Profesional (Apertura champions Belgrano; Aldosivi and Estudiantes de Río Cuarto relegated). Rivalries compiled from Wikipedia’s “Clásicos del fútbol argentino”.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 30 clubs in the 2026 Liga Profesional are shown. The clásico santafesino (Colón v Unión), the derby against San Martín de Tucumán and the Mar del Plata derby are missing because those rivals are outside the top flight, and many clubs have no traditional rival in the league at all.'
+  ],
+  nodes: [
+    { id:'ALD',  name:'Aldosivi',        full:'CA Aldosivi',                 color:'#FFFFFF', ring:'#007A3D', ink:'#006B32', lat:-38.0179, lon:-57.5825, region:'Buenos Aires (Mar del Plata)',     outside:['Alvarado'] },
+    { id:'AAAJ', name:'Argentinos Jrs',  full:'Argentinos Juniors',         color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6061, lon:-58.4726, region:'Buenos Aires (La Paternal)',      outside:['Ferro Carril Oeste','Nueva Chicago'] },
+    { id:'ATU',  name:'Atl. Tucumán',    full:'Atlético Tucumán',           color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-26.8127, lon:-65.1998, region:'Tucumán (San Miguel de Tucumán)', outside:['San Martín de Tucumán'] },
+    { id:'BAN',  name:'Banfield',        full:'CA Banfield',                color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.7506, lon:-58.3925, region:'Buenos Aires (Banfield)',          outside:['Temperley','Talleres de Remedios de Escalada'] },
+    { id:'BAR',  name:'Barracas',        full:'Barracas Central',           color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6475, lon:-58.3797, region:'Buenos Aires (Barracas)',          outside:['Atlanta'] },
+    { id:'BEL',  name:'Belgrano',        full:'CA Belgrano',                color:'#75AADB', ring:'#111111', ink:'#0B2A4A', lat:-31.4032, lon:-64.2068, region:'Córdoba (Alberdi)',               outside:['Racing de Córdoba'] },
+    { id:'BOC',  name:'Boca Juniors',    full:'CA Boca Juniors',            color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', lat:-34.6356, lon:-58.3648, region:'Buenos Aires (La Boca)',           outside:[] },
+    { id:'CCO',  name:'Central Córdoba', full:'Central Córdoba (SdE)',      color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-27.7681, lon:-64.2754, region:'Santiago del Estero',              outside:['Mitre','Güemes'] },
+    { id:'DYJ',  name:'Defensa y Just.', full:'Defensa y Justicia',         color:'#FFD100', ring:'#00843D', ink:'#0B2A4A', lat:-34.8211, lon:-58.2864, region:'Buenos Aires (Florencio Varela)', outside:['Arsenal de Sarandí'] },
+    { id:'RIE',  name:'Riestra',         full:'Deportivo Riestra',          color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6511, lon:-58.3742, region:'Buenos Aires (Pompeya)',           outside:['Nueva Chicago'] },
+    { id:'EDLP', name:'Estudiantes',     full:'Estudiantes de La Plata',    color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.9022, lon:-57.9387, region:'Buenos Aires (La Plata)',          outside:[] },
+    { id:'EDRC', name:'Estudiantes RC',  full:'Estudiantes de Río Cuarto',  color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-33.1236, lon:-64.3493, region:'Córdoba (Río Cuarto)',            outside:['Gimnasia de Mendoza'] },
+    { id:'GIM',  name:'Gimnasia LP',     full:'Gimnasia y Esgrima La Plata',color:'#FFFFFF', ring:'#0B1F4D', ink:'#0B1F4D', lat:-34.9111, lon:-57.9317, region:'Buenos Aires (La Plata)',          outside:[] },
+    { id:'GYM',  name:'Gimnasia (M)',    full:'Gimnasia y Esgrima de Mendoza', color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-32.8836, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
+    { id:'HUR',  name:'Huracán',         full:'CA Huracán',                 color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', lat:-34.6436, lon:-58.3964, region:'Buenos Aires (Parque Patricios)',  outside:['Ferro Carril Oeste'] },
+    { id:'IND',  name:'Independiente',   full:'CA Independiente',           color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6703, lon:-58.3711, region:'Buenos Aires (Avellaneda)',        outside:[] },
+    { id:'IRI',  name:'Ind. Rivadavia',  full:'Independiente Rivadavia',    color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-32.8872, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
+    { id:'INS',  name:'Instituto',       full:'CA Instituto',               color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.3833, lon:-64.1806, region:'Córdoba (Alta Córdoba)',          outside:['Racing de Córdoba'] },
+    { id:'LAN',  name:'Lanús',           full:'CA Lanús',                   color:'#7A1C2E', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.7081, lon:-58.3922, region:'Buenos Aires (Lanús)',            outside:['Talleres de Remedios de Escalada','Temperley'] },
+    { id:'NOB',  name:'Newell’s',        full:'Newell’s Old Boys',          color:'#111111', ring:'#E30613', ink:'#FFFFFF', lat:-32.9558, lon:-60.6394, region:'Santa Fe (Rosario)',               outside:[] },
+    { id:'PLA',  name:'Platense',        full:'CA Platense',                color:'#FFFFFF', ring:'#6B3A1E', ink:'#6B3A1E', lat:-34.5417, lon:-58.4764, region:'Buenos Aires (Vicente López)',     outside:['Chacarita Juniors'] },
+    { id:'RAC',  name:'Racing',          full:'Racing Club',                color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-34.6675, lon:-58.3686, region:'Buenos Aires (Avellaneda)',        outside:[] },
+    { id:'RIV',  name:'River Plate',     full:'CA River Plate',             color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', lat:-34.5453, lon:-58.4498, region:'Buenos Aires (Belgrano)',          outside:[] },
+    { id:'ROS',  name:'Rosario Central', full:'CA Rosario Central',         color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', lat:-32.9142, lon:-60.6817, region:'Santa Fe (Rosario)',               outside:[] },
+    { id:'SLO',  name:'San Lorenzo',     full:'San Lorenzo de Almagro',     color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', lat:-34.6522, lon:-58.4406, region:'Buenos Aires (Boedo)',             outside:[] },
+    { id:'SAR',  name:'Sarmiento',       full:'Sarmiento de Junín',         color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.5886, lon:-60.9422, region:'Buenos Aires (Junín)',            outside:['Douglas Haig'] },
+    { id:'TAL',  name:'Talleres',        full:'Talleres de Córdoba',        color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.3686, lon:-64.2464, region:'Córdoba (Chateau Carreras)',      outside:[] },
+    { id:'TIG',  name:'Tigre',           full:'CA Tigre',                   color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', lat:-34.4497, lon:-58.5425, region:'Buenos Aires (Victoria)',          outside:['Chacarita Juniors'] },
+    { id:'UNI',  name:'Unión',           full:'Unión de Santa Fe',          color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.6319, lon:-60.7161, region:'Santa Fe',                         outside:['Colón'] },
+    { id:'VEL',  name:'Vélez',           full:'Vélez Sarsfield',            color:'#FFFFFF', ring:'#0033A0', ink:'#0033A0', lat:-34.6350, lon:-58.5208, region:'Buenos Aires (Liniers)',           outside:['Ferro Carril Oeste','Chacarita Juniors'] }
+  ],
+  links: [
+    { a:'BOC',  b:'RIV',  w:10, type:'derby',    name:'Superclásico', note:'The superclásico between Argentina’s two most popular clubs, first played in 1913. It is the biggest club match in the Americas.' },
+    { a:'IND',  b:'RAC',  w:10, type:'derby',    name:'Clásico de Avellaneda', note:'The Avellaneda derby: the two stadiums are less than 300 metres apart, so the fans can hear each other.' },
+    { a:'ROS',  b:'NOB',  w:9,  type:'derby',    name:'Clásico rosarino', note:'The Rosario derby between the city’s two big clubs, and one of the most passionate in South America.' },
+    { a:'EDLP', b:'GIM',  w:9,  type:'derby',    name:'Clásico platense', note:'The La Plata derby, also called the “clásico de las diagonales” after the city’s famous diagonal avenues.' },
+    { a:'HUR',  b:'SLO',  w:8,  type:'derby',    name:'Clásico porteño', note:'The second-oldest of Buenos Aires’ major derbies, first played in 1915. Both clubs were founded in 1908, in the city’s working-class south.' },
+    { a:'BEL',  b:'TAL',  w:8,  type:'derby',    name:'Clásico cordobés', note:'The Córdoba derby between the city’s two most popular clubs, whose stadiums stand in different corners of the city.' },
+    { a:'GYM',  b:'IRI',  w:8,  type:'derby',    name:'Clásico mendocino', note:'The Mendoza derby between Gimnasia and Independiente Rivadavia, the two clubs from the city’s centre.' },
+    { a:'BOC',  b:'RAC',  w:7,  type:'historic', note:'The Avellaneda–La Boca derby, the second biggest in Buenos Aires, with a century of finals and insults.' },
+    { a:'BOC',  b:'IND',  w:7,  type:'historic', name:'Clásico de la fecha', note:'Boca and Independiente, the two clubs that dominated the Nacional championships of the 1970s and 1980s.' },
+    { a:'BAN',  b:'LAN',  w:7,  type:'derby',    name:'Clásico del Sur', note:'The southern derby between Banfield and Lanús, two neighbouring clubs from the south of Greater Buenos Aires.' },
+    { a:'RIV',  b:'RAC',  w:6,  type:'historic', note:'A fixture between two of the capital’s “big five” that has produced classic finals and a long history of crowd trouble.' },
+    { a:'RIV',  b:'IND',  w:6,  type:'historic', note:'The two most successful clubs of the 1960s and 1970s, whose meetings often decided the title and the Copa Libertadores.' },
+    { a:'AAAJ', b:'PLA',  w:6,  type:'derby',    name:'Clásico de la Zona Norte', note:'The northern-zone derby between Argentinos Juniors and Platense, neighbours in the north of the capital.' },
+    { a:'PLA',  b:'TIG',  w:6,  type:'derby',    name:'Clásico de la Zona Norte', note:'The northern-zone derby between Platense and Tigre, the two clubs from the north of Greater Buenos Aires.' },
+    { a:'IND',  b:'SLO',  w:5,  type:'historic', note:'A rivalry born in the 1970s Nacional championships, when Independiente and San Lorenzo were the two strongest sides in the country.' },
+    { a:'BOC',  b:'SLO',  w:5,  type:'historic', note:'Another of the capital’s big-five rivalries, with the 1970s Nacional tournaments as its peak.' },
+    { a:'RIV',  b:'SLO',  w:5,  type:'historic', note:'A big-five fixture with a long history of title deciders and bad-tempered finishes.' },
+    { a:'INS',  b:'TAL',  w:5,  type:'derby',    name:'Clásico cordobés', note:'A Córdoba derby between Instituto and Talleres, two clubs from the same city.' },
+    { a:'INS',  b:'BEL',  w:5,  type:'derby',    name:'Clásico cordobés', note:'A Córdoba derby between Instituto and Belgrano, whose stadiums are barely three kilometres apart.' },
+    { a:'RAC',  b:'SLO',  w:4,  type:'historic', note:'A big-five fixture that dates back to the amateur era and peaked in the 1970s.' },
+    { a:'AAAJ', b:'VEL',  w:4,  type:'historic', note:'Argentinos beat Vélez on penalties after a 1–1 draw in the 1985 Nacional final, the club’s last league title.' },
+    { a:'VEL',  b:'RIV',  w:4,  type:'historic', note:'River beat Vélez 3–0 in the second leg of the 1996 Copa Libertadores semi-final to reach the final, a tie that is still remembered in Liniers.' },
+    { a:'LAN',  b:'BOC',  w:4,  type:'modern',   note:'Lanús came from 2–0 down to beat Boca 4–3 on aggregate in the 2017 Copa Libertadores semi-final, one of the greatest comebacks in the competition’s history.' },
+    { a:'CCO',  b:'ATU',  w:4,  type:'derby',    name:'Clásico del Norte', note:'The northern derby between Central Córdoba of Santiago del Estero and Atlético Tucumán, two neighbouring provinces.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Campeonato Brasileiro Série A (Brazil) — 2026 season
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'brasileirao',
+  tab: 'Brazil',
+  title: 'Brasileirão Série A rivalry graph',
+  season: '2026 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026 Série A (champions Flamengo; Botafogo, Internacional, Remo and Chapecoense relegated). Rivalries compiled from the clubs’ classic derby names and Wikipedia’s survey of Brazilian football rivalries.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 20 clubs in the 2026 Série A are shown. Internacional were relegated in 2025–26, so the Gre-Nal is missing; Botafogo are also down, along with Remo and Chapecoense. Pick a club to see who it dislikes outside the league.'
+  ],
+  nodes: [
+    { id:'CAP', name:'Athletico-PR',  full:'Athletico Paranaense',    color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:-25.4482, lon:-49.2769, region:'Paraná (Curitiba)',            outside:['Paraná Clube','Operário Ferroviário'] },
+    { id:'CAM', name:'Atlético-MG',   full:'Atlético Mineiro',        color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-19.9297, lon:-44.0142, region:'Minas Gerais (Belo Horizonte)', outside:['América Mineiro','Villa Nova'] },
+    { id:'BAH', name:'Bahia',         full:'EC Bahia',                color:'#0055A4', ring:'#E30613', ink:'#FFFFFF', lat:-12.9789, lon:-38.5044, region:'Bahia (Salvador)',             outside:['Juazeirense','Ceará'] },
+    { id:'BOT', name:'Botafogo',      full:'Botafogo FR',             color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-22.8917, lon:-43.2306, region:'Rio de Janeiro',               outside:[] },
+    { id:'CHA', name:'Chapecoense',   full:'Chapecoense',             color:'#007A3D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-27.2672, lon:-52.6703, region:'Santa Catarina (Chapecó)',      outside:['Avaí','Figueirense','Joinville'] },
+    { id:'COR', name:'Corinthians',   full:'SC Corinthians Paulista', color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:-23.5453, lon:-46.4742, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
+    { id:'CFC', name:'Coritiba',      full:'Coritiba FBC',            color:'#007A3D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-25.4219, lon:-49.2619, region:'Paraná (Curitiba)',            outside:['Paraná Clube','Operário Ferroviário'] },
+    { id:'CRU', name:'Cruzeiro',     full:'Cruzeiro EC',            color:'#0033A0', ring:'#FFFFFF', ink:'#FFFFFF', lat:-19.8659, lon:-43.9711, region:'Minas Gerais (Belo Horizonte)', outside:['América Mineiro'] },
+    { id:'FLA', name:'Flamengo',      full:'CR Flamengo',             color:'#C8102E', ring:'#111111', ink:'#FFFFFF', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro',               outside:[] },
+    { id:'FLU', name:'Fluminense',    full:'Fluminense FC',           color:'#7A1C2E', ring:'#007A3D', ink:'#FFFFFF', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro',               outside:[] },
+    { id:'GRE', name:'Grêmio',        full:'Grêmio FBPA',             color:'#0D80BF', ring:'#111111', ink:'#FFFFFF', lat:-29.9737, lon:-51.1943, region:'Rio Grande do Sul (Porto Alegre)', outside:['Juventude','Caxias'] },
+    { id:'SCI', name:'Internacional', full:'SC Internacional',        color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-30.0654, lon:-51.2359, region:'Rio Grande do Sul (Porto Alegre)', outside:['Juventude','Caxias'] },
+    { id:'MIR', name:'Mirassol',      full:'Mirassol FC',             color:'#FFD100', ring:'#007A3D', ink:'#0B2A4A', lat:-20.8181, lon:-49.5064, region:'São Paulo (interior)',          outside:['Novorizontino','América-SP'] },
+    { id:'PAL', name:'Palmeiras',     full:'SE Palmeiras',            color:'#007A3D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-23.5275, lon:-46.6784, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
+    { id:'RBB', name:'Bragantino',    full:'Red Bull Bragantino',     color:'#FFFFFF', ring:'#DD0741', ink:'#DD0741', lat:-22.9654, lon:-46.5425, region:'São Paulo (interior)',          outside:['Guarani','Ponte Preta'] },
+    { id:'REM', name:'Remo',          full:'Clube do Remo',           color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-1.4372,  lon:-48.4686, region:'Pará (Belém)',                  outside:['Paysandu','Águia de Marabá'] },
+    { id:'SAN', name:'Santos',        full:'Santos FC',               color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:-23.9618, lon:-46.3336, region:'São Paulo (Baixada Santista)',  outside:['Jabaquara','Portuguesa'] },
+    { id:'SAO', name:'São Paulo',     full:'São Paulo FC',            color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:-23.6001, lon:-46.7203, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
+    { id:'VAS', name:'Vasco',         full:'CR Vasco da Gama',        color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-22.8911, lon:-43.2281, region:'Rio de Janeiro',               outside:[] },
+    { id:'VIT', name:'Vitória',       full:'EC Vitória',              color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:-12.9442, lon:-38.4211, region:'Bahia (Salvador)',             outside:['Juazeirense','Ceará'] }
+  ],
+  links: [
+    { a:'COR', b:'PAL', w:10, type:'derby',    name:'Derby Paulista', note:'The São Paulo derby between the state’s two most popular clubs, and the biggest fixture in Brazilian club football.' },
+    { a:'FLA', b:'FLU', w:9,  type:'derby',    name:'Fla-Flu', note:'The “clássico das multidões”, first played in 1912, and the most famous derby in Brazil.' },
+    { a:'FLA', b:'VAS', w:9,  type:'derby',    name:'Clássico dos Milhões', note:'The “classic of the millions”, a clash of Rio de Janeiro’s two biggest fan bases.' },
+    { a:'BOT', b:'FLA', w:9,  type:'derby',    name:'Clássico da Rivalidade', note:'The “classic of rivalry”: the two clubs that have fought most often for the Rio championship, in one of the most played fixtures in Brazilian football.' },
+    { a:'GRE', b:'SCI', w:9,  type:'derby',    name:'Gre-Nal', note:'The Porto Alegre derby, first played in 1909, and the most intense in southern Brazil.' },
+    { a:'CAM', b:'CRU', w:9,  type:'derby',    name:'Clássico Mineiro', note:'The Minas Gerais derby between Atlético and Cruzeiro, first played in 1921, the biggest fixture in the state.' },
+    { a:'BAH', b:'VIT', w:8,  type:'derby',    name:'Ba-Vi', note:'The Salvador derby between Bahia and Vitória, the two biggest clubs of the north-east.' },
+    { a:'CAP', b:'CFC', w:8,  type:'derby',    name:'Atletiba', note:'The Paraná derby between Athletico and Coritiba, the two biggest clubs in the state, whose grounds are a few kilometres apart in Curitiba.' },
+    { a:'COR', b:'SAO', w:7,  type:'derby',    name:'Clássico Majestoso', note:'The “majestic classic” between Corinthians and São Paulo, the two clubs with the biggest fan bases in the state capital.' },
+    { a:'PAL', b:'SAO', w:7,  type:'derby',    name:'Choque-Rei', note:'The “clash of kings” between Palmeiras and São Paulo, a fixture that has decided state and national titles.' },
+    { a:'SAN', b:'COR', w:7,  type:'derby',    name:'Clássico Alvinegro', note:'The “black-and-white classic” between Santos and Corinthians, two of the most decorated clubs in Brazil.' },
+    { a:'FLU', b:'VAS', w:7,  type:'derby',    name:'Clássico das Laranjeiras', note:'The Laranjeiras derby, named after Fluminense’s stadium, between two clubs that have shared the Maracanã for decades.' },
+    { a:'BOT', b:'VAS', w:7,  type:'derby',    name:'Clássico da Colina', note:'The “classic of the hill”, named after Vasco’s São Januário stadium, between two of Rio’s traditional clubs.' },
+    { a:'BOT', b:'FLU', w:6,  type:'derby',    name:'Clássico Vovô', note:'The “grandfather classic”, the oldest derby in Brazil, first played in 1904.' },
+    { a:'FLA', b:'PAL', w:6,  type:'modern',   note:'The two clubs that have dominated Brazilian football in the 2020s: Palmeiras beat Flamengo 2–1 in the 2021 Copa Libertadores final in Montevideo.' },
+    { a:'FLA', b:'COR', w:5,  type:'historic', note:'Flamengo beat Corinthians in the 1982 Copa Libertadores semi-final on their way to the title, and the two clubs have the two biggest fan bases in Brazil.' },
+    { a:'SAN', b:'PAL', w:5,  type:'derby',    name:'Clássico da Saudade', note:'The “classic of longing”, named for the great Santos and Palmeiras sides of the 1950s and 1960s.' },
+    { a:'SAN', b:'SAO', w:5,  type:'derby',    name:'Clássico San-São', note:'The derby between Santos and São Paulo, two clubs from the same state with a long history of title fights.' },
+    { a:'PAL', b:'VAS', w:4,  type:'historic', note:'Palmeiras beat Vasco in the 1998 Copa do Brasil final, and the clubs have met in several other domestic finals.' },
+    { a:'CAM', b:'PAL', w:4,  type:'modern',   note:'Palmeiras beat Atlético Mineiro on penalties in the 2021 Copa Libertadores semi-final after two draws.' },
+    { a:'CRU', b:'PAL', w:4,  type:'historic', note:'Cruzeiro beat Palmeiras in the 1996 Copa do Brasil final, the first of several meetings between two of Brazil’s most successful clubs.' },
+    { a:'PAL', b:'BOT', w:4,  type:'modern',   note:'Two of the 2020s’ title winners, whose meetings in the Copa Libertadores and the league have turned a fixture of convenience into a genuine grudge.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * World’s best clubs — Opta Power Rankings, 22 November 2026 (top 30)
+ * color = primary kit colour, ring = secondary colour, lat/lon = city.
+ * An edge means a genuine rivalry between two clubs on the list.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'world',
+  tab: 'World clubs',
+  title: 'World’s best clubs rivalry graph',
+  season: 'Opta Power Rankings, 22 Nov 2026',
+  unit: 'club',
+  unitPlural: 'clubs',
+  rivalScope: 'this top 30',
+  noRival: 'No rival in this top 30',
+  outsideLabel: 'Outside the top 30',
+  geoRank: 0.5,
+  typeLabels: { derby: 'Domestic derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: Opta Power Rankings, 22 November 2026 (top 30). Rivalries compiled from the clubs’ derby histories and their Champions League and title-race meetings.',
+  about: [
+    'The 30 clubs are the top 30 of the Opta Power Rankings on 22 November 2026, the most recent world ranking available when this page was built.',
+    'An edge means a genuine rivalry between two clubs on the list: a city derby, a historic grudge or a modern European duel. Intensity is an editorial judgement. Because the list is drawn from many countries, several clubs (Bournemouth, Brighton, Club Brugge, Como, Union Saint-Gilloise, Flamengo) have no traditional rival on it and stand alone.'
+  ],
+  nodes: [
+    { id:'ARS', rank:1,  name:'Arsenal',       full:'Arsenal',                 color:'#EF0107', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.5549, lon:-0.1084, region:'London, England',            outside:['West Ham United'] },
+    { id:'BAY', rank:2,  name:'Bayern',        full:'Bayern Munich',           color:'#DC052D', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.2188, lon:11.6247, region:'Munich, Germany',            outside:['1860 Munich','1. FC Nürnberg'] },
+    { id:'PSG', rank:3,  name:'Paris SG',      full:'Paris Saint-Germain',     color:'#004170', ring:'#DA291C', ink:'#FFFFFF', lat:48.8414, lon:2.2530,  region:'Paris, France',              outside:['Marseille','Lyon'] },
+    { id:'BAR', rank:4,  name:'Barcelona',     full:'FC Barcelona',            color:'#A50044', ring:'#004D98', ink:'#FFFFFF', lat:41.3809, lon:2.1228,  region:'Barcelona, Spain',           outside:['Espanyol'] },
+    { id:'MCI', rank:5,  name:'Man City',      full:'Manchester City',         color:'#6CABDD', ring:'#FFFFFF', ink:'#1C2C5B', lat:53.4831, lon:-2.2004, region:'Manchester, England',        outside:[] },
+    { id:'RMA', rank:6,  name:'Real Madrid',   full:'Real Madrid',             color:'#FFFFFF', ring:'#00529F', ink:'#0B1E3A', lat:40.4531, lon:-3.6883, region:'Madrid, Spain',              outside:[] },
+    { id:'BHA', rank:7,  name:'Brighton',      full:'Brighton & Hove Albion',  color:'#0057B8', ring:'#FFFFFF', ink:'#FFFFFF', lat:50.8616, lon:-0.0837, region:'Brighton, England',          outside:['Crystal Palace','Southampton'] },
+    { id:'LIV', rank:8,  name:'Liverpool',     full:'Liverpool',               color:'#C8102E', ring:'#F6EB61', ink:'#FFFFFF', lat:53.4308, lon:-2.9608, region:'Liverpool, England',          outside:[] },
+    { id:'INT', rank:9,  name:'Inter',         full:'Inter Milan',             color:'#010E80', ring:'#111111', ink:'#FFFFFF', lat:45.4781, lon:9.1240,  region:'Milan, Italy',               outside:['AC Milan'] },
+    { id:'BOU', rank:10, name:'Bournemouth',   full:'AFC Bournemouth',         color:'#DA291C', ring:'#111111', ink:'#FFFFFF', lat:50.7348, lon:-1.8383, region:'Bournemouth, England',        outside:['Southampton','Portsmouth'] },
+    { id:'AVL', rank:11, name:'Aston Villa',   full:'Aston Villa',             color:'#670E36', ring:'#95BFE5', ink:'#FFFFFF', lat:52.5091, lon:-1.8848, region:'Birmingham, England',         outside:['Birmingham City','West Bromwich Albion'] },
+    { id:'CHE', rank:12, name:'Chelsea',       full:'Chelsea',                 color:'#034694', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.4817, lon:-0.1910, region:'London, England',            outside:['West Ham United','Millwall'] },
+    { id:'SLB', rank:13, name:'Benfica',       full:'SL Benfica',              color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:38.7527, lon:-9.1847, region:'Lisbon, Portugal',           outside:[] },
+    { id:'BVB', rank:14, name:'Dortmund',      full:'Borussia Dortmund',       color:'#FDE100', ring:'#111111', ink:'#111111', lat:51.4926, lon:7.4519,  region:'Dortmund, Germany',          outside:['Schalke 04'] },
+    { id:'CLU', rank:15, name:'Club Brugge',   full:'Club Brugge',             color:'#0055A4', ring:'#111111', ink:'#FFFFFF', lat:51.1933, lon:3.1806,  region:'Bruges, Belgium',            outside:['Anderlecht','Standard Liège'] },
+    { id:'EVE', rank:16, name:'Everton',       full:'Everton',                 color:'#003399', ring:'#FFFFFF', ink:'#FFFFFF', lat:53.4247, lon:-2.9987, region:'Liverpool, England',          outside:[] },
+    { id:'COM', rank:17, name:'Como',          full:'Como 1907',               color:'#0054A6', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.8131, lon:9.0761,  region:'Como, Italy',                outside:['Lecco','Varese'] },
+    { id:'TOT', rank:18, name:'Spurs',         full:'Tottenham Hotspur',       color:'#132257', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.6043, lon:-0.0665, region:'London, England',            outside:['West Ham United'] },
+    { id:'USG', rank:19, name:'Union SG',      full:'Union Saint-Gilloise',    color:'#FFD100', ring:'#1D4E9E', ink:'#1D4E9E', lat:50.8211, lon:4.3292,  region:'Brussels, Belgium',          outside:['Anderlecht'] },
+    { id:'ATM', rank:20, name:'Atlético',      full:'Atlético de Madrid',      color:'#CB3524', ring:'#FFFFFF', ink:'#FFFFFF', lat:40.4362, lon:-3.5995, region:'Madrid, Spain',              outside:[] },
+    { id:'BRE', rank:21, name:'Brentford',     full:'Brentford',               color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.4907, lon:-0.2889, region:'London, England',            outside:['Queens Park Rangers'] },
+    { id:'ROM', rank:22, name:'Roma',          full:'AS Roma',                 color:'#8E1F2F', ring:'#F0BC42', ink:'#FFFFFF', lat:41.9341, lon:12.4547, region:'Rome, Italy',                outside:['Lazio','Napoli'] },
+    { id:'LEE', rank:23, name:'Leeds',         full:'Leeds United',            color:'#FFCD00', ring:'#1D428A', ink:'#1D428A', lat:53.7778, lon:-1.5722, region:'Leeds, England',             outside:['Sheffield United','Bradford City'] },
+    { id:'FLA', rank:24, name:'Flamengo',      full:'CR Flamengo',             color:'#C8102E', ring:'#111111', ink:'#FFFFFF', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro, Brazil',     outside:['Fluminense','Botafogo','Vasco da Gama'] },
+    { id:'SCP', rank:25, name:'Sporting CP',   full:'Sporting CP',             color:'#008057', ring:'#FFFFFF', ink:'#FFFFFF', lat:38.7611, lon:-9.1608, region:'Lisbon, Portugal',           outside:[] },
+    { id:'NEW', rank:26, name:'Newcastle',     full:'Newcastle United',        color:'#241F20', ring:'#FFFFFF', ink:'#FFFFFF', lat:54.9755, lon:-1.6217, region:'Newcastle, England',         outside:['Sunderland','Middlesbrough'] },
+    { id:'MUN', rank:27, name:'Man Utd',       full:'Manchester United',       color:'#DA291C', ring:'#111111', ink:'#FFFFFF', lat:53.4631, lon:-2.2913, region:'Manchester, England',        outside:[] },
+    { id:'FCP', rank:28, name:'Porto',         full:'FC Porto',                color:'#00428C', ring:'#FFFFFF', ink:'#FFFFFF', lat:41.1618, lon:-8.5841, region:'Porto, Portugal',            outside:[] },
+    { id:'NFO', rank:29, name:'Nottm Forest',  full:'Nottingham Forest',       color:'#DD0000', ring:'#FFFFFF', ink:'#FFFFFF', lat:52.9400, lon:-1.1327, region:'Nottingham, England',        outside:['Derby County','Leicester City'] },
+    { id:'FUL', rank:30, name:'Fulham',        full:'Fulham',                  color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:51.4749, lon:-0.2217, region:'London, England',            outside:['Queens Park Rangers'] }
+  ],
+  links: [
+    { a:'BAR', b:'RMA', w:10, type:'historic', name:'El Clásico', note:'The most watched club fixture in world football: Real Madrid and Barcelona have met in the league, the Copa del Rey and the Champions League for more than a century.' },
+    { a:'BAY', b:'BVB', w:9,  type:'historic', name:'Der Klassiker', note:'Germany’s biggest fixture: Bayern against the only club that has consistently challenged their dominance, including the 2013 Champions League final.' },
+    { a:'RMA', b:'ATM', w:9,  type:'derby',    name:'El Derbi de Madrid', note:'The Madrid derby, first played in 1905. Real Madrid beat Atlético in the 2014 and 2016 Champions League finals.' },
+    { a:'LIV', b:'EVE', w:9,  type:'derby',    name:'Merseyside derby', note:'First played in 1894 and the longest-running top-flight derby in England. It has produced more red cards than any other Premier League fixture.' },
+    { a:'ARS', b:'TOT', w:9,  type:'derby',    name:'North London derby', note:'Born from Arsenal’s 1913 move to Highbury, four miles from Spurs’ ground. The highest-scoring of England’s major derbies.' },
+    { a:'MUN', b:'MCI', w:9,  type:'derby',    name:'Manchester derby', note:'First played in 1887. Since City’s 2008 takeover it has become one of the most watched and most balanced fixtures in world football.' },
+    { a:'LIV', b:'MUN', w:9,  type:'historic', name:'North West derby', note:'England’s two most decorated clubs, 28 miles apart. Widely ranked as the biggest club rivalry in the country.' },
+    { a:'SLB', b:'SCP', w:9,  type:'derby',    name:'O Clássico de Lisboa', note:'The Lisbon derby between Portugal’s two most popular clubs, a city divided since 1907.' },
+    { a:'RMA', b:'BAY', w:7,  type:'modern',   note:'Real Madrid beat Bayern 4–3 on aggregate in the 2018 and 2024 Champions League semi-finals, two of the competition’s classic ties.' },
+    { a:'RMA', b:'MCI', w:7,  type:'modern',   note:'Manchester City won the 2023 Champions League semi-final 4–0 on aggregate; Real Madrid won the 2024 quarter-final on penalties.' },
+    { a:'ARS', b:'CHE', w:7,  type:'derby',    note:'London’s most contested derby. The clubs have met in the 2019 Europa League final and the 2020 FA Cup final.' },
+    { a:'CHE', b:'TOT', w:7,  type:'derby',    note:'The London derby Chelsea fans care about most. The 2016 “Battle of the Bridge” is its most notorious night.' },
+    { a:'MUN', b:'ARS', w:7,  type:'historic', note:'The era-defining rivalry of the 1990s and 2000s: Ferguson v Wenger, the “Battle of Old Trafford” (2003) and “Pizzagate” (2004).' },
+    { a:'MUN', b:'LEE', w:7,  type:'historic', name:'Roses rivalry', note:'Yorkshire against Lancashire, with roots in the Wars of the Roses and a long, ugly history on and off the pitch.' },
+    { a:'ARS', b:'MCI', w:7,  type:'modern',   note:'The 2022–24 title races, including a 2023–24 duel that went to the final day.' },
+    { a:'LIV', b:'MCI', w:7,  type:'modern',   name:'M62 derby', note:'The Premier League’s defining title rivalry of the last decade, peaking in 2018–19 when the sides finished one point apart.' },
+    { a:'FCP', b:'SLB', w:7,  type:'historic', name:'O Clássico', note:'The biggest fixture in Portugal: Porto against Benfica, the two clubs that have won the league more often than anyone else.' },
+    { a:'BAR', b:'BAY', w:6,  type:'modern',   note:'Bayern beat Barcelona 8–2 in the 2020 Champions League quarter-final and won both group games in 2022.' },
+    { a:'BAR', b:'PSG', w:6,  type:'modern',   note:'Barcelona beat PSG in the 2013 and 2015 Champions League quarter-finals; Neymar scored twice in the second leg in 2015.' },
+    { a:'BAY', b:'PSG', w:6,  type:'modern',   note:'Bayern beat PSG 1–0 in the 2020 Champions League final; PSG won their 2021 quarter-final on away goals.' },
+    { a:'BAY', b:'MCI', w:6,  type:'modern',   note:'Manchester City beat Bayern 4–1 on aggregate in the 2023 Champions League quarter-finals.' },
+    { a:'LIV', b:'RMA', w:6,  type:'historic', note:'Real Madrid beat Liverpool in the 2018 and 2022 Champions League finals, and in the 2021 quarter-final.' },
+    { a:'BAR', b:'ATM', w:6,  type:'historic', name:'El Otro Clásico', note:'The “other Clásico” has grown with the clubs’ Champions League meetings: Atlético won the 2014 quarter-final and Barcelona the 2016 quarter-final.' },
+    { a:'MUN', b:'CHE', w:6,  type:'historic', note:'The 2000s title rivalry and the 2008 Champions League final in Moscow.' },
+    { a:'ARS', b:'LIV', w:6,  type:'historic', note:'The 1989 title decider at Anfield, the 2001 FA Cup final and the 2000s Champions League-era rivalry.' },
+    { a:'CHE', b:'FUL', w:6,  type:'derby',    name:'West London derby', note:'Craven Cottage is 1.4 miles from Stamford Bridge, and Fulham regard Chelsea as their main rival.' },
+    { a:'FUL', b:'BRE', w:6,  type:'derby',    name:'West London derby', note:'Brentford’s main rival. First met in 1928 and the head-to-head is almost level.' },
+    { a:'PSG', b:'MCI', w:5,  type:'modern',   note:'Manchester City beat PSG 4–1 on aggregate in the 2021 Champions League semi-finals.' },
+    { a:'PSG', b:'ARS', w:5,  type:'modern',   note:'PSG beat Arsenal in the 2026 Champions League final in Budapest.' },
+    { a:'RMA', b:'PSG', w:5,  type:'modern',   note:'Real Madrid came back from 2–0 down to win their 2022 Champions League tie, and PSG won the 2025 Club World Cup semi-final 4–0.' },
+    { a:'LIV', b:'BAR', w:5,  type:'historic', note:'Liverpool beat Barcelona 4–0 at Anfield to overturn a 3–0 first-leg deficit in the 2019 Champions League semi-final.' },
+    { a:'BAR', b:'INT', w:5,  type:'modern',   note:'Inter beat Barcelona in the 2010 Champions League semi-finals; Barcelona won both group games in 2019 and the sides drew 3–3 in 2022.' },
+    { a:'MUN', b:'TOT', w:5,  type:'historic', note:'The 1963 FA Cup final, the 2009 Champions League quarter-final and decades of top-four battles.' },
+    { a:'MUN', b:'NEW', w:5,  type:'historic', note:'A long-running grudge: the 1990s title race, Newcastle’s 5–0 win in 1996 and the 2022–23 top-four battle.' },
+    { a:'LIV', b:'CHE', w:5,  type:'historic', note:'The 2005 and 2007 Champions League semi-finals, the 2014 title run-in and both 2022 domestic cup finals.' },
+    { a:'LIV', b:'LEE', w:5,  type:'historic', name:'Roses rivalry', note:'The original Lancashire–Yorkshire feud: the 1965 FA Cup final, the 1970s title battles and the 2019–20 title race.' },
+    { a:'LIV', b:'NEW', w:5,  type:'modern',   note:'A 1990s rivalry (Keegan v Dalglish) revived by the 2023–24 title race and the 2025 League Cup final.' },
+    { a:'MCI', b:'CHE', w:5,  type:'modern',   note:'The 2021 Champions League final, won by Chelsea, and a run of title-race and top-four meetings through the 2010s and 2020s.' },
+    { a:'RMA', b:'INT', w:4,  type:'historic', note:'The two clubs met in the 1964 and 1972 European Cup finals, both won by Inter.' },
+    { a:'RMA', b:'CHE', w:4,  type:'modern',   note:'Chelsea beat Real Madrid 3–1 on aggregate in the 2021 Champions League semi-finals.' },
+    { a:'RMA', b:'ARS', w:4,  type:'modern',   note:'Arsenal beat Real Madrid 3–0 in the 2024–25 Champions League quarter-final, with two free-kicks from Declan Rice.' },
+    { a:'BAR', b:'MCI', w:4,  type:'modern',   note:'Barcelona beat Manchester City in the 2014–15 Champions League round of 16 and 4–0 in the 2016–17 group stage.' },
+    { a:'BAR', b:'ROM', w:4,  type:'modern',   note:'Roma came back from 4–1 down to beat Barcelona 3–0 in the 2018 Champions League quarter-final, only to go out on away goals.' },
+    { a:'BAY', b:'ARS', w:4,  type:'modern',   note:'Two of Europe’s most decorated clubs, who have met only sporadically. Arsenal’s win over Bayern in the 2025–26 Champions League league phase gave the fixture new bite.' },
+    { a:'BAY', b:'CHE', w:4,  type:'modern',   note:'Bayern beat Chelsea 1–0 in the 2020 Champions League final in Lisbon.' },
+    { a:'BAY', b:'INT', w:4,  type:'modern',   note:'Bayern beat Inter in both group games in 2022 and again in the 2024–25 Champions League league phase.' },
+    { a:'FCP', b:'SCP', w:6,  type:'historic', note:'Porto against Sporting, the other great Portuguese rivalry, decided by the 2022–23 league run-in when Sporting won the title in Porto.' },
+    { a:'MUN', b:'AVL', w:4,  type:'historic', note:'The 1981 and 1994 League Cup finals, both won by Villa, plus a string of top-four and European battles.' },
+    { a:'LIV', b:'AVL', w:4,  type:'historic', note:'Roots in the 1898–99 title race. Re-ignited in 2024–25, when Villa’s 2–2 draw at Anfield dented Liverpool’s title bid.' },
+    { a:'LIV', b:'NFO', w:4,  type:'historic', note:'One of the great rivalries of the late 1970s and 1980s, re-ignited by the 2024–25 title race.' },
+    { a:'ARS', b:'NEW', w:4,  type:'modern',   note:'Sharpened by the 2023–24 title race and by Bruno Guimaraes’ 2026 move from Newcastle to Arsenal.' },
+    { a:'ARS', b:'AVL', w:4,  type:'modern',   note:'The 2023–24 top-two clash: Villa beat the leaders 1–0 to end their unbeaten run, and Arsenal won the reverse 3–1.' },
+    { a:'ARS', b:'LEE', w:4,  type:'historic', note:'Leeds’ 1970s title battles with Arsenal and the 2003 “Battle of Elland Road”.' },
+    { a:'CHE', b:'LEE', w:4,  type:'historic', note:'Hostility dating back to 1964, the 1970 FA Cup final, the 1998 League Cup final and the long-running Revie–Sexton feud.' },
+    { a:'CHE', b:'BRE', w:4,  type:'derby',    name:'West London derby', note:'Brentford have made it a real rivalry since 2021, winning 4–1 at home and 2–0 at Stamford Bridge.' },
+    { a:'NEW', b:'TOT', w:4,  type:'modern',   note:'The 2022–23 top-four race, when Newcastle won 6–1 at St James’ Park.' },
+    { a:'MCI', b:'TOT', w:4,  type:'modern',   note:'The 2019 Champions League quarter-final, won by Spurs on away goals, and the 2023–24 title race.' },
+    { a:'MUN', b:'EVE', w:3,  type:'historic', note:'The 1995 FA Cup final (Everton 1–0), Wayne Rooney’s move to Old Trafford and the 4–4 draw at Old Trafford in 2012.' },
+    { a:'MUN', b:'NFO', w:3,  type:'historic', note:'A 1990s title-era fixture. Forest did the double over United in 2024–25, winning both games 3–2.' },
+    { a:'ARS', b:'NFO', w:3,  type:'modern',   note:'The 2024–25 title race: Forest won 3–0 at the Emirates and the return finished 0–0, all but ending Arsenal’s bid.' },
+    { a:'ARS', b:'EVE', w:3,  type:'historic', note:'Top-four battles of the 2000s and Everton’s 1–0 win at the Emirates in 2021.' },
+    { a:'ARS', b:'FUL', w:3,  type:'derby',    note:'London derby; Fulham’s 2–1 win on the final day of 2022–23 ended Arsenal’s title hopes.' },
+    { a:'ARS', b:'BRE', w:3,  type:'derby',    note:'London derby; Brentford won the first Premier League meeting between the clubs, 2–0 on the opening day of 2021–22.' },
+    { a:'TOT', b:'FUL', w:3,  type:'derby',    note:'London derby; Fulham’s 90th-minute equaliser in 2023 all but ended Spurs’ top-four hopes.' },
+    { a:'TOT', b:'BRE', w:3,  type:'derby',    note:'A newer London derby since Brentford’s 2021 promotion, with several tight finishes.' },
+    { a:'TOT', b:'AVL', w:3,  type:'modern',   note:'A 2024–25 top-four race that swung both ways: Spurs won 4–1 in November, Villa won 2–1 in February.' },
+    { a:'CHE', b:'AVL', w:3,  type:'modern',   note:'Frequent top-four and European qualification battles through the 2010s and 2020s.' },
+    { a:'CHE', b:'NEW', w:3,  type:'modern',   note:'Recent top-four and European battles; Newcastle won both meetings in 2024–25.' },
+    { a:'CHE', b:'BHA', w:3,  type:'modern',   note:'Recent meetings have been heated, and Moises Caicedo’s 2023 move from Brighton to Chelsea added an edge.' },
+    { a:'CHE', b:'EVE', w:3,  type:'modern',   note:'Low-key, but with several heated finishes, including a 2023 touchline row between Frank Lampard and Chelsea’s players.' },
+    { a:'MCI', b:'AVL', w:3,  type:'modern',   note:'Villa beat City home and away in 2023–24 to shake up the title race.' },
+    { a:'NEW', b:'NFO', w:3,  type:'modern',   note:'A modern grudge born of the 2023–24 refereeing controversies and Taiwo Awoniyi’s serious injury in the 2025 meeting.' },
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+(function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Top 30 international teams — FIFA men’s world ranking, 18 November 2026
+ * color = primary kit colour, ring = secondary colour, lat/lon = capital city.
+ * An edge means a genuine rivalry between two teams in the top 30.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'nations',
+  tab: 'International',
+  title: 'International teams rivalry graph',
+  season: 'FIFA men’s ranking, 18 Nov 2026',
+  unit: 'national team',
+  unitPlural: 'national teams',
+  rivalScope: 'the top 30',
+  noRival: 'No rival in the top 30',
+  outsideLabel: 'Outside the top 30',
+  geoRank: 0.5,
+  typeLabels: { derby: 'Regional derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Team list: FIFA men’s world ranking, 18 November 2026 (top 30). Rivalries compiled from World Cup, European Championship, Copa América and Africa Cup of Nations histories.',
+  about: [
+    'The 30 teams are the top 30 of the FIFA men’s world ranking published on 18 November 2026.',
+    'An edge means a genuine rivalry between two of those teams: a regional derby between neighbours, a historic tournament grudge or a modern knockout duel. Intensity is an editorial judgement. Teams such as Sweden, Algeria, Ghana, Cameroon and Chile are outside the top 30, so their derbies are not shown. Pick a team to see who it dislikes outside the list.'
+  ],
+  nodes: [
+    { id:'ESP', rank:1,  name:'Spain',        full:'Spain',        color:'#AA151B', ring:'#F1BF00', ink:'#FFFFFF', lat:40.4168,  lon:-3.7038,  region:'UEFA',      outside:[] },
+    { id:'ARG', rank:2,  name:'Argentina',    full:'Argentina',    color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-34.6037, lon:-58.3816, region:'CONMEBOL',  outside:['Chile'] },
+    { id:'FRA', rank:3,  name:'France',       full:'France',       color:'#002654', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.8566,  lon:2.3522,   region:'UEFA',      outside:[] },
+    { id:'ENG', rank:4,  name:'England',      full:'England',      color:'#FFFFFF', ring:'#CE1124', ink:'#0B1E3A', lat:51.5074,  lon:-0.1278,  region:'UEFA',      outside:['Scotland','Wales','Republic of Ireland'] },
+    { id:'MAR', rank:5,  name:'Morocco',      full:'Morocco',      color:'#C1272D', ring:'#006233', ink:'#FFFFFF', lat:34.0209,  lon:-6.8416,  region:'CAF',       outside:['Algeria','Tunisia'] },
+    { id:'POR', rank:6,  name:'Portugal',     full:'Portugal',     color:'#E42518', ring:'#006600', ink:'#FFFFFF', lat:38.7223,  lon:-9.1393,  region:'UEFA',      outside:[] },
+    { id:'BRA', rank:7,  name:'Brazil',       full:'Brazil',       color:'#FEDD00', ring:'#009739', ink:'#0B3D24', lat:-15.7975, lon:-47.8919, region:'CONMEBOL',  outside:[] },
+    { id:'BEL', rank:8,  name:'Belgium',      full:'Belgium',      color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:50.8503,  lon:4.3517,   region:'UEFA',      outside:[] },
+    { id:'NED', rank:9,  name:'Netherlands',  full:'Netherlands',  color:'#F36C21', ring:'#FFFFFF', ink:'#FFFFFF', lat:52.3676,  lon:4.9041,   region:'UEFA',      outside:[] },
+    { id:'COL', rank:10, name:'Colombia',     full:'Colombia',     color:'#FCD116', ring:'#003893', ink:'#0B2A4A', lat:4.7110,   lon:-74.0721, region:'CONMEBOL',  outside:['Venezuela','Peru'] },
+    { id:'GER', rank:11, name:'Germany',      full:'Germany',      color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:52.5200,  lon:13.4050,  region:'UEFA',      outside:[] },
+    { id:'SUI', rank:12, name:'Switzerland',  full:'Switzerland',  color:'#D52B1E', ring:'#FFFFFF', ink:'#FFFFFF', lat:46.9480,  lon:7.4474,   region:'UEFA',      outside:[] },
+    { id:'MEX', rank:13, name:'Mexico',       full:'Mexico',       color:'#006847', ring:'#CE1126', ink:'#FFFFFF', lat:19.4326,  lon:-99.1332, region:'CONCACAF', outside:['Costa Rica','Honduras'] },
+    { id:'ITA', rank:14, name:'Italy',        full:'Italy',        color:'#0066CC', ring:'#FFFFFF', ink:'#FFFFFF', lat:41.9028,  lon:12.4964,  region:'UEFA',      outside:[] },
+    { id:'CRO', rank:15, name:'Croatia',      full:'Croatia',      color:'#FF0000', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.8150,  lon:15.9819,  region:'UEFA',      outside:['Serbia'] },
+    { id:'USA', rank:16, name:'United States',full:'United States',color:'#0A3161', ring:'#B31942', ink:'#FFFFFF', lat:38.9072,  lon:-77.0369, region:'CONCACAF', outside:[] },
+    { id:'JPN', rank:17, name:'Japan',        full:'Japan',        color:'#0B1F4D', ring:'#BC002D', ink:'#FFFFFF', lat:35.6762,  lon:139.6503, region:'AFC',       outside:['China PR'] },
+    { id:'SEN', rank:18, name:'Senegal',      full:'Senegal',      color:'#FFFFFF', ring:'#00853F', ink:'#006B32', lat:14.7167,  lon:-17.4677, region:'CAF',       outside:[] },
+    { id:'NOR', rank:19, name:'Norway',       full:'Norway',       color:'#BA0C2F', ring:'#00205B', ink:'#FFFFFF', lat:59.9139,  lon:10.7522,  region:'UEFA',      outside:['Sweden'] },
+    { id:'URU', rank:20, name:'Uruguay',      full:'Uruguay',      color:'#5BC2E7', ring:'#FFFFFF', ink:'#0B2A4A', lat:-34.9011, lon:-56.1645, region:'CONMEBOL',  outside:['Paraguay','Chile'] },
+    { id:'DEN', rank:21, name:'Denmark',      full:'Denmark',      color:'#C8102E', ring:'#FFFFFF', ink:'#FFFFFF', lat:55.6761,  lon:12.5683,  region:'UEFA',      outside:['Sweden'] },
+    { id:'AUT', rank:22, name:'Austria',      full:'Austria',      color:'#ED2939', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.2082,  lon:16.3738,  region:'UEFA',      outside:[] },
+    { id:'IRN', rank:23, name:'Iran',         full:'Iran',         color:'#FFFFFF', ring:'#239F40', ink:'#1E7B34', lat:35.6892,  lon:51.3890,  region:'AFC',       outside:['Iraq','Saudi Arabia'] },
+    { id:'ECU', rank:24, name:'Ecuador',      full:'Ecuador',      color:'#FFD100', ring:'#0033A0', ink:'#0B2A4A', lat:-0.1807,  lon:-78.4678, region:'CONMEBOL',  outside:['Peru','Chile'] },
+    { id:'CAN', rank:25, name:'Canada',       full:'Canada',       color:'#FF0000', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.4215,  lon:-75.6972, region:'CONCACAF', outside:[] },
+    { id:'EGY', rank:26, name:'Egypt',        full:'Egypt',        color:'#CE1126', ring:'#111111', ink:'#FFFFFF', lat:30.0444,  lon:31.2357,  region:'CAF',       outside:['Algeria'] },
+    { id:'AUS', rank:27, name:'Australia',    full:'Australia',    color:'#FFCD00', ring:'#00843D', ink:'#0B3D24', lat:-35.2809, lon:149.1300, region:'AFC',       outside:['New Zealand'] },
+    { id:'CIV', rank:28, name:'Ivory Coast',  full:'Ivory Coast',  color:'#F77F00', ring:'#009E60', ink:'#FFFFFF', lat:5.3600,   lon:-4.0083,  region:'CAF',       outside:['Ghana','Cameroon'] },
+    { id:'NGA', rank:29, name:'Nigeria',      full:'Nigeria',      color:'#008751', ring:'#FFFFFF', ink:'#FFFFFF', lat:9.0765,   lon:7.3986,   region:'CAF',       outside:['Ghana','Cameroon'] },
+    { id:'KOR', rank:30, name:'South Korea',  full:'South Korea',  color:'#EC0F32', ring:'#FFFFFF', ink:'#FFFFFF', lat:37.5665,  lon:126.9780, region:'AFC',       outside:['North Korea'] }
+  ],
+  links: [
+    { a:'ARG', b:'BRA', w:9, type:'derby',    name:'Superclásico de las Américas', note:'South America’s biggest fixture, a rivalry that has produced some of the World Cup’s greatest games.' },
+    { a:'USA', b:'MEX', w:9, type:'derby',    name:'CONCACAF Clásico', note:'North America’s biggest rivalry, decided in Gold Cup finals, World Cup qualifiers and the 2026 World Cup, which both countries co-hosted.' },
+    { a:'ESP', b:'POR', w:8, type:'derby',    name:'Iberian derby', note:'The Iberian derby between the two neighbours at the western end of Europe, a fixture that has grown with their Nations League and World Cup meetings.' },
+    { a:'ARG', b:'URU', w:8, type:'derby',    name:'Río de la Plata derby', note:'The Río de la Plata derby, the oldest international fixture in South America, first played in 1902.' },
+    { a:'GER', b:'NED', w:8, type:'historic', note:'The Netherlands–Germany rivalry, one of international football’s fiercest: the 1974 World Cup final, the 1988 European Championship semi-final and the 1990 World Cup last-16 tie.' },
+    { a:'ENG', b:'GER', w:8, type:'historic', note:'The 1966 World Cup final, the 1970 quarter-final, the 1990 and 1996 semi-finals and the 2010 last-16 tie: one of international football’s most storied rivalries.' },
+    { a:'JPN', b:'KOR', w:8, type:'derby',    note:'The biggest rivalry in Asian football, with a long political backdrop and a history of bad-tempered meetings.' },
+    { a:'BRA', b:'URU', w:7, type:'historic', note:'The 1950 Maracanazo, when Uruguay silenced 200,000 Brazilians to win the World Cup, and the 1930 final, which Uruguay also won.' },
+    { a:'GER', b:'BRA', w:7, type:'historic', note:'Brazil beat Germany 2–0 in the 2002 World Cup final, and Germany won the 2014 semi-final 7–1.' },
+    { a:'ENG', b:'ARG', w:7, type:'historic', note:'The 1966 World Cup quarter-final, Maradona’s two goals in 1986, the 1998 red card and the 2002 penalty: England and Argentina have rarely met without drama.' },
+    { a:'BEL', b:'NED', w:6, type:'derby',    name:'Low Countries derby', note:'The Low Countries derby between Belgium and the Netherlands, neighbours whose meetings have been tight for more than a century.' },
+    { a:'ESP', b:'FRA', w:6, type:'historic', note:'France beat Spain in the 1984 European Championship final and the 2000 quarter-final; Spain have since won the 2012 quarter-final and the 2024 and 2025 semi-finals.' },
+    { a:'ESP', b:'ITA', w:6, type:'historic', note:'The two sides have met in five of the last eight European Championships, including the 2012 final (Spain 4–0) and the 2020 semi-final (Italy on penalties).' },
+    { a:'ESP', b:'GER', w:6, type:'modern',   note:'Spain beat Germany in the 2008 European Championship final and the 2010 World Cup semi-final, and again in the Euro 2024 quarter-final.' },
+    { a:'ESP', b:'ENG', w:6, type:'modern',   note:'Spain beat England 2–1 in the Euro 2024 final in Berlin, their first meeting in a major final.' },
+    { a:'FRA', b:'ARG', w:6, type:'historic', note:'France beat Argentina in the 1998 World Cup round of 16 and 4–3 in 2018; Argentina won the 2022 World Cup final between them on penalties.' },
+    { a:'FRA', b:'GER', w:6, type:'historic', note:'The “Night of Seville” semi-final of 1982, the 1986 semi-final, the 2014 World Cup quarter-final and the 2021 European Championship group game.' },
+    { a:'GER', b:'ITA', w:6, type:'historic', note:'The “Game of the Century” semi-final of 1970, the 1982 World Cup final and the 2006 World Cup semi-final: one of the most one-sided rivalries in knockout football.' },
+    { a:'GER', b:'ARG', w:6, type:'historic', note:'Argentina beat West Germany in the 1986 World Cup final, Germany won the 1990 and 2014 finals, and the sides have met in seven World Cups.' },
+    { a:'ESP', b:'MAR', w:5, type:'modern',   note:'Morocco beat Spain on penalties in the 2022 World Cup round of 16 in Doha, after a 0–0 draw.' },
+    { a:'POR', b:'FRA', w:5, type:'modern',   note:'France beat Portugal on penalties in the Euro 2024 quarter-final, and Portugal won the 2025 Nations League final between the sides on penalties.' },
+    { a:'CRO', b:'ITA', w:5, type:'modern',   note:'Croatia and Italy drew 1–1 at both Euro 2012 and Euro 2024, and Croatia won their 2002 World Cup meeting 2–1.' },
+    { a:'AUT', b:'GER', w:5, type:'derby',    note:'The neighbours’ rivalry, defined by the “Miracle of Córdoba”, when Austria beat West Germany 3–2 at the 1978 World Cup.' },
+    { a:'FRA', b:'BRA', w:5, type:'historic', note:'France beat Brazil 3–0 in the 1998 World Cup final and on penalties in the 1986 quarter-final.' },
+    { a:'FRA', b:'ITA', w:5, type:'historic', note:'France beat Italy in the 1998 World Cup quarter-final on penalties and 2–1 in the Euro 2000 final in Rotterdam.' },
+    { a:'FRA', b:'BEL', w:5, type:'modern',   note:'France beat Belgium 1–0 in the 2018 World Cup semi-final and again in the Euro 2024 round of 16.' },
+    { a:'FRA', b:'MAR', w:5, type:'modern',   note:'France beat Morocco 2–0 in the 2022 World Cup semi-final, the first time an African nation had reached the last four.' },
+    { a:'ENG', b:'ITA', w:5, type:'modern',   note:'Italy beat England on penalties in the Euro 2020 final at Wembley, after the sides had met in the 1990 World Cup third-place play-off.' },
+    { a:'ENG', b:'FRA', w:5, type:'modern',   note:'France beat England 2–1 in the 2022 World Cup quarter-final, the latest in a long line of tight meetings that goes back to the 1982 World Cup.' },
+    { a:'NED', b:'ARG', w:5, type:'modern',   note:'The Netherlands beat Argentina in the 1998 World Cup quarter-final; Argentina won the 2014 semi-final and the 2022 quarter-final, both on penalties.' },
+    { a:'MAR', b:'EGY', w:5, type:'derby',    note:'The north African derby between the two most decorated Arab nations, who have met in World Cup qualifying and at the Africa Cup of Nations.' },
+    { a:'JPN', b:'AUS', w:5, type:'derby',    note:'Japan beat Australia 1–0 in the 2011 Asian Cup final in Doha, and the two have regularly met in World Cup qualifying.' },
+    { a:'POR', b:'BRA', w:4, type:'historic', note:'Portugal beat Brazil 3–1 at the 1966 World Cup, a match remembered for the fouls that ended Pelé’s tournament.' },
+    { a:'CRO', b:'GER', w:4, type:'modern',   note:'Croatia beat Germany 3–0 in the 1998 World Cup quarter-final and 2–1 at Euro 2008.' },
+    { a:'GER', b:'POR', w:4, type:'modern',   note:'Germany beat Portugal 3–1 in the 2006 World Cup third-place play-off, 4–0 at the 2014 World Cup and 4–2 at Euro 2020.' },
+    { a:'FRA', b:'CRO', w:4, type:'modern',   note:'France beat Croatia 2–1 in the 1998 World Cup semi-final and 4–2 in the 2018 final.' },
+    { a:'ENG', b:'CRO', w:4, type:'modern',   note:'Croatia beat England 2–1 in the 2018 World Cup semi-final in Moscow, and England won the Euro 2020 group game 1–0.' },
+    { a:'NED', b:'POR', w:4, type:'modern',   note:'Portugal beat the Netherlands 1–0 in the 2006 World Cup round of 16, a match that produced four red cards, and again in the 2019 Nations League final.' },
+    { a:'ARG', b:'COL', w:4, type:'modern',   note:'Argentina beat Colombia 1–0 in the 2024 Copa América final in Miami, after a 1–1 draw in the 2021 semi-final that Argentina won on penalties.' },
+    { a:'ARG', b:'MEX', w:4, type:'modern',   note:'Argentina have beaten Mexico in the 2006, 2010 and 2022 World Cups.' },
+    { a:'MAR', b:'SEN', w:4, type:'derby',    note:'The two leading sides of north-west Africa, whose meetings have grown more heated as both have become World Cup regulars.' },
+    { a:'SEN', b:'EGY', w:4, type:'modern',   note:'Senegal beat Egypt on penalties in the 2021 Africa Cup of Nations final, after a 0–0 draw in Yaoundé.' },
+    { a:'NGA', b:'CIV', w:4, type:'modern',   note:'Ivory Coast beat Nigeria 2–1 in the 2023 Africa Cup of Nations final in Abidjan, after coming back from a goal down.' },
+    { a:'KOR', b:'AUS', w:4, type:'derby',    note:'Australia beat South Korea 2–1 in the 2015 Asian Cup final in Sydney.' },
+    { a:'IRN', b:'KOR', w:4, type:'derby',    note:'Iran and South Korea have been regular World Cup qualifying opponents since 2010, and the fixture has produced some of Asia’s most heated atmospheres.' },
+    { a:'ENG', b:'USA', w:3, type:'historic', note:'The United States’ 1–0 win over England at the 1950 World Cup remains one of the game’s greatest upsets.' },
+    { a:'NED', b:'USA', w:3, type:'modern',   note:'The Netherlands have beaten the United States in both World Cup knockout ties, in 2014 and 2022.' },
+    { a:'CRO', b:'BRA', w:3, type:'modern',   note:'Croatia knocked Brazil out of the 2022 World Cup on penalties after a 1–1 draw.' },
+    { a:'CRO', b:'ARG', w:3, type:'modern',   note:'Croatia beat Argentina 3–0 in the 2018 World Cup group stage; Argentina won the 2022 semi-final 3–0.' },
+    { a:'CRO', b:'MAR', w:3, type:'modern',   note:'Croatia beat Morocco 2–1 in the 2022 World Cup third-place play-off.' },
+    { a:'URU', b:'POR', w:3, type:'modern',   note:'Uruguay beat Portugal 2–1 in the 2018 World Cup round of 16.' },
+    { a:'URU', b:'COL', w:3, type:'modern',   note:'Colombia beat Uruguay 2–0 in the 2014 World Cup round of 16 and on penalties in the 2021 Copa América semi-final.' },
+    { a:'USA', b:'CAN', w:3, type:'derby',    note:'The neighbours met in the 2022 World Cup qualifying campaign, when Canada beat the United States 2–1 in Edmonton.' },
+    { a:'CAN', b:'MEX', w:3, type:'derby',    note:'Canada beat Mexico 2–1 in the 2022 World Cup qualifying campaign, their first win over Mexico in more than 20 years.' },
+    { a:'IRN', b:'JPN', w:3, type:'derby',    note:'Japan beat Iran 3–0 in the 2019 Asian Cup semi-final.' },
+    { a:'IRN', b:'USA', w:3, type:'historic', note:'Iran beat the United States 2–1 at the 1998 World Cup in Lyon, one of the most politically charged matches in the competition’s history.' },
+    { a:'NOR', b:'DEN', w:3, type:'derby',    note:'The Scandinavian derby between Norway and Denmark, neighbours across the Skagerrak.' },
+    { a:'SUI', b:'ITA', w:3, type:'modern',   note:'Switzerland beat Italy 2–0 at Euro 2024 in Berlin to knock the defending champions out.' },
+    { a:'ECU', b:'COL', w:3, type:'derby',    note:'An Andean derby between Ecuador and Colombia, who share a border.' }
+  ]
+};
+  DATASETS.push(module.exports);
+})();
+</script>
+<script>
+/*
+ * Football rivalries — application code.
+ * DATASETS is defined by the data script that is inlined just before this one.
+ */
+(function () {
+  'use strict';
+
+  /* ===================================================================
+     1. CONSTANTS AND STATE
+     =================================================================== */
+  const TYPES = {
+    derby:    { color: '#ff6b6b' },
+    historic: { color: '#ffc857' },
+    modern:   { color: '#4cc9f0' }
+  };
+  const TYPE_KEYS = ['derby', 'historic', 'modern'];
+  const DEFAULT_LABELS = { derby: 'Local derby', historic: 'Historic', modern: 'Modern' };
+
+  const state = {
+    minW: 3,
+    types: { derby: true, historic: true, modern: true },
+    selected: null,      // null | {type:'club', id} | {type:'link', id}
+    hoverNode: null,
+    hoverLink: null,
+    layout: 'force'
+  };
+  let ds = null;                 // current dataset
+  let nodes = [], links = [];    // graph model, rebuilt when the dataset changes
+  let nodeById = {}, nodeEls = {}, linkEls = [];
+  let visible = [];              // links that pass the current filters
+  let size = { w: 900, h: 600 };
+  let u = 1;                     // drawing scale, so the graph stays legible in a small pane
+  const T = { x: 0, y: 0, k: 1 }; // view transform
+  let userMoved = false;
+  let epoch = 0;                 // bumped on every dataset switch to cancel running animations
+
+  /* ===================================================================
+     2. GRAPH MODEL
+     =================================================================== */
+  function buildGraph(key) {
+    ds = DATASETS.find(d => d.key === key) || DATASETS[0];
+    nodes = ds.nodes.map(c => Object.assign({}, c, { total: 0, degree: 0, x: 0, y: 0, vx: 0, vy: 0, pinned: false }));
+    nodeById = {};
+    nodes.forEach(n => { nodeById[n.id] = n; });
+    links = ds.links.map((r, i) => {
+      const s = nodeById[r.a], t = nodeById[r.b];
+      if (!s || !t) throw new Error('Unknown team in rivalry: ' + r.a + ' v ' + r.b);
+      s.total += r.w; t.total += r.w; s.degree++; t.degree++;
+      return { id: i, source: s, target: t, weight: r.w, type: r.type, name: r.name || '', note: r.note };
+    });
+    nodes.forEach(n => { n.baseR = 17 + n.total * 0.16; n.r = n.baseR; });
+  }
+
+  /* ===================================================================
+     3. SCALES AND WORDING
+     =================================================================== */
+  const widthFor   = w => 0.5 + 0.105 * w * w;            // edge thickness: 3 -> 1.4px, 10 -> 11px
+  const opacityFor = w => (0.20 + 0.055 * w).toFixed(3);  // edge opacity: 3 -> .37, 10 -> .75
+  const fontFor    = r => Math.max(9, Math.min(13, r * 0.42)).toFixed(1);
+
+  const typeLabel = t => (ds.typeLabels && ds.typeLabels[t]) || DEFAULT_LABELS[t];
+  const orphanLabel = () => !ds.rivalScope ? 'no league rivals' : (ds.unit === 'club' ? 'no rival in the list' : 'no rival in the top 30');
+  const noRivalText = () => ds.noRival || 'No rival in the league this season';
+  const outsideLabel = () => ds.outsideLabel || 'Outside the league';
+  const rankLabel = n => {
+    if (n.rank === undefined) return esc(n.region);
+    const s = n.rank % 10 === 1 && n.rank % 100 !== 11 ? 'st' : n.rank % 10 === 2 && n.rank % 100 !== 12 ? 'nd' : n.rank % 10 === 3 && n.rank % 100 !== 13 ? 'rd' : 'th';
+    return n.rank + s + ' · ' + esc(ds.season);
+  };
+
+  /* ===================================================================
+     4. DOM
+     =================================================================== */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const $ = s => document.querySelector(s);
+  function S(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const dotHtml = c => '<span class="dot" style="background:' + c.color + ';border-color:' + c.ring + '"></span>';
+  const badgeHtml = t => '<span class="badge ' + t + '">' + typeLabel(t) + '</span>';
+  const pairName = l => l.source.name + ' v ' + l.target.name;
+
+  const svg = $('#graph');
+  const stage = $('#stage');
+  const tip = $('#tip');
+  const panelBody = $('#panelBody');
+  const teamSelect = $('#teamSelect');
+  const tabsEl = $('#dsTabs');
+
+  const defs = S('defs', null, svg);
+  const shadow = S('filter', { id: 'shadow', x: '-35%', y: '-35%', width: '170%', height: '170%' }, defs);
+  S('feDropShadow', { dx: 0, dy: 2, stdDeviation: 3, 'flood-color': '#000', 'flood-opacity': 0.55 }, shadow);
+  const vp = S('g', { class: 'viewport' }, svg);
+  const gLinks = S('g', { class: 'links' }, vp);
+  const gNodes = S('g', { class: 'nodes' }, vp);
+  const gLLabels = S('g', { class: 'llabels' }, vp);   // above the nodes so intensity badges are never hidden
+
+  function buildElements() {
+    gLinks.textContent = ''; gNodes.textContent = ''; gLLabels.textContent = '';
+    // edges: thin first so the big rivalries are drawn on top
+    linkEls = new Array(links.length);
+    links.slice().sort((p, q) => p.weight - q.weight).forEach(l => {
+      const g = S('g', { class: 'link' }, gLinks);
+      const hit = S('line', { class: 'hit' }, g);
+      const vis = S('line', { class: 'vis', stroke: TYPES[l.type].color, 'stroke-width': widthFor(l.weight).toFixed(2) }, g);
+      vis.style.setProperty('--o', opacityFor(l.weight));
+      const lg = S('g', { class: 'llabel' }, gLLabels);
+      S('rect', { class: 'bg', x: -10, y: -8, width: 20, height: 16, rx: 7 }, lg);
+      const num = S('text', { class: 'num', 'text-anchor': 'middle', dy: '0.35em' }, lg);
+      num.textContent = l.weight;
+      linkEls[l.id] = { g, hit, vis, lg };
+      bindLink(l, g);
+    });
+
+    nodeEls = {};
+    nodes.forEach(n => {
+      const g = S('g', { class: 'node', tabindex: 0, role: 'button', 'aria-label': n.full + ': ' + n.degree + (n.degree === 1 ? ' rivalry' : ' rivalries') }, gNodes);
+      const halo = S('circle', { class: 'halo', r: n.r + 5 }, g);
+      const dot = S('circle', { class: 'dot', r: n.r, fill: n.color, stroke: n.ring }, g);
+      const code = S('text', { class: 'code', fill: n.ink, 'font-size': fontFor(n.r), dy: '0.36em' }, g);
+      code.textContent = n.id;
+      const name = S('text', { class: 'name', y: n.r + 14 }, g);
+      name.textContent = n.name;
+      let sub = null;
+      if (n.degree === 0) {
+        sub = S('text', { class: 'sub', y: n.r + 27 }, g);
+        sub.textContent = orphanLabel();
+      }
+      nodeEls[n.id] = { g, halo, dot, code, name, sub };
+      bindNode(n, g);
+    });
+  }
+
+  // legend: sample thicknesses use the same scale as the graph
+  function buildLegend() {
+    const lg = $('#lgScale');
+    lg.textContent = '';
+    [10, 8, 6, 4, 3].forEach((v, i) => {
+      const x = 4 + i * 45;
+      S('line', { x1: x + 3, y1: 12, x2: x + 17, y2: 12, stroke: '#c9d4ea', 'stroke-opacity': opacityFor(v), 'stroke-width': (widthFor(v) * u).toFixed(2), 'stroke-linecap': 'round' }, lg);
+      const t = S('text', { x: x + 26, y: 16, fill: '#94a3c0', 'font-size': 11 }, lg);
+      t.textContent = v;
+    });
+  }
+
+  // competition tabs and the team drop box are built once, from all datasets
+  function buildPickers() {
+    tabsEl.innerHTML = DATASETS.map(d => '<button class="tab" data-key="' + d.key + '" aria-pressed="false">' + esc(d.tab) + '</button>').join('');
+    teamSelect.innerHTML = '<option value="">Choose a team…</option>' + DATASETS.map(d => {
+      const list = d.nodes.slice();
+      if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
+      return '<optgroup label="' + esc(d.tab + ' · ' + d.season) + '">' +
+        list.map(n => '<option value="' + d.key + '::' + n.id + '">' + (n.rank !== undefined ? n.rank + '. ' : '') + esc(n.full) + '</option>').join('') +
+        '</optgroup>';
+    }).join('');
+  }
+
+  function refreshDatasetUi() {
+    document.title = ds.title + ' · Football rivalries';
+    $('#subtitle').textContent = ds.tab + ' · ' + ds.season + ' · ' + nodes.length + ' ' + ds.unitPlural + ' · ' + links.length + ' rivalries · thicker edge = bigger rivalry';
+    svg.setAttribute('aria-label', 'Network graph of ' + ds.tab + ' ' + ds.unitPlural + ' linked by rivalries. Select a team for a text list of its rivalries.');
+    TYPE_KEYS.forEach(t => {
+      document.querySelectorAll('.chip[data-type="' + t + '"] span').forEach(e => { e.textContent = typeLabel(t); });
+      document.querySelectorAll('.lg-row[data-type="' + t + '"] span').forEach(e => { e.textContent = typeLabel(t); });
+    });
+    tabsEl.querySelectorAll('.tab').forEach(b => {
+      const on = b.dataset.key === ds.key;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+  }
+
+  /* ===================================================================
+     5. FILTERS
+     =================================================================== */
+  const isVisible = l => l.weight >= state.minW && state.types[l.type];
+  function refreshVisible() {
+    visible = links.filter(isVisible);
+    links.forEach(l => linkEls[l.id].g.classList.toggle('hidden', !isVisible(l)));
+    const linked = new Set();
+    visible.forEach(l => { linked.add(l.source.id); linked.add(l.target.id); });
+    nodes.forEach(n => nodeEls[n.id].g.classList.toggle('orphan', !linked.has(n.id)));
+    // a pinned rivalry that the filter has just hidden can no longer be shown
+    if (state.selected && state.selected.type === 'link' && !isVisible(links[state.selected.id])) {
+      state.selected = null; state.hoverLink = null; teamSelect.value = '';
+      renderPanel();
+    }
+  }
+
+  /* ===================================================================
+     6. FORCE SIMULATION (small, dependency-free)
+     =================================================================== */
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const jitter = () => rnd() - 0.5;
+
+  function simulate(alpha, cfg, linkSet) {
+    const n = nodes;
+    for (let i = 0; i < n.length; i++) {
+      const a = n[i];
+      const tx = cfg.targets ? cfg.targets[a.id].x : cfg.cx;
+      const ty = cfg.targets ? cfg.targets[a.id].y : cfg.cy;
+      a.vx += (tx - a.x) * cfg.xK * alpha;
+      a.vy += (ty - a.y) * cfg.yK * alpha;
+    }
+    if (cfg.charge) {
+      for (let i = 0; i < n.length; i++) {
+        const a = n[i];
+        for (let j = i + 1; j < n.length; j++) {
+          const b = n[j];
+          let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+          if (d2 < 1) { dx = jitter(); dy = jitter(); d2 = dx * dx + dy * dy + 1; }
+          const k = cfg.charge * alpha / d2;
+          a.vx += dx * k; a.vy += dy * k; b.vx -= dx * k; b.vy -= dy * k;
+        }
+      }
+    }
+    if (linkSet) {
+      for (let i = 0; i < linkSet.length; i++) {
+        const l = linkSet[i], a = l.source, b = l.target;
+        const dx = b.x - a.x + jitter() * 0.01, dy = b.y - a.y + jitter() * 0.01;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const rest = a.r + b.r + cfg.gap + (10 - l.weight) * cfg.gapPerW;
+        const k = (d - rest) / d * alpha * (0.08 + 0.04 * l.weight);
+        const bias = a.degree / (a.degree + b.degree);
+        a.vx += dx * k * bias; a.vy += dy * k * bias;
+        b.vx -= dx * k * (1 - bias); b.vy -= dy * k * (1 - bias);
+      }
+    }
+    for (let i = 0; i < n.length; i++) {
+      const a = n[i];
+      if (a.pinned) { a.vx = a.vy = 0; continue; }
+      a.vx *= 0.6; a.vy *= 0.6;
+      a.x += a.vx; a.y += a.vy;
+    }
+    for (let it = 0; it < cfg.collideIters; it++) {
+      for (let i = 1; i < n.length; i++) {
+        for (let j = 0; j < i; j++) {
+          const a = n[i], b = n[j];
+          let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+          const min = a.r + b.r + cfg.collidePad;
+          if (d2 >= min * min) continue;
+          if (d2 < 0.01) { dx = jitter(); dy = jitter(); d2 = dx * dx + dy * dy + 0.01; }
+          const d = Math.sqrt(d2), push = (min - d) / d;
+          const sa = a.pinned ? 0 : (b.pinned ? 1 : 0.5), sb = b.pinned ? 0 : (a.pinned ? 1 : 0.5);
+          a.x -= dx * push * sa; a.y -= dy * push * sa;
+          b.x += dx * push * sb; b.y += dy * push * sb;
+        }
+      }
+    }
+  }
+
+  function forceCfg() {
+    // bigger graphs are packed a little tighter so they still fit the window
+    const dens = Math.sqrt(20 / Math.max(12, nodes.length));
+    return { cx: size.w / 2, cy: size.h / 2, xK: 0.09, yK: 0.13, charge: -1400 * u * u * dens, gap: 58 * u * Math.sqrt(dens), gapPerW: 10 * u * Math.sqrt(dens), collidePad: 24 * u, collideIters: 2 };
+  }
+
+  let alpha = 0, raf = 0, pendingFit = false;
+  function kick(a, fitAfter) {
+    if (fitAfter) pendingFit = true;
+    if (state.layout !== 'force') return;
+    alpha = Math.max(alpha, a);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function frame() {
+    raf = 0;
+    const cfg = forceCfg();
+    for (let i = 0; i < 2; i++) { simulate(alpha, cfg, visible); alpha *= 0.985; }
+    renderPositions();
+    if (alpha > 0.004 && state.layout === 'force') { raf = requestAnimationFrame(frame); return; }
+    if (pendingFit) { pendingFit = false; if (!userMoved) fitView(true); }
+  }
+  function settle() {
+    const cfg = forceCfg();
+    let a = 1;
+    for (let i = 0; i < 420; i++) { simulate(a, cfg, visible); a *= 0.9772; }
+  }
+
+  // schematic geography: stadium (or capital) latitude/longitude projected into the stage,
+  // then relaxed so neighbouring clubs do not sit on top of each other
+  function axisPositions(vals, span, mix) {
+    const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    const sorted = vals.slice().sort((a, b) => a - b);
+    const n = vals.length;
+    return vals.map(v => {
+      const lin = hi > lo ? (v - lo) / (hi - lo) : 0.5;
+      if (!mix) return lin * span;
+      // world maps: blend in the rank so a dense continent is not squashed into a corner
+      const r = (sorted.indexOf(v) + sorted.lastIndexOf(v)) / 2 / (n - 1 || 1);
+      return (lin * (1 - mix) + r * mix) * span;
+    });
+  }
+  function geoTargets() {
+    const padX = 84 * u, padY = 58 * u;
+    const mix = ds.geoRank || 0;
+    const xs = axisPositions(nodes.map(n => n.lon), size.w - 2 * padX, mix);
+    const ys = axisPositions(nodes.map(n => -n.lat), size.h - 2 * padY, mix);
+    const targets = {};
+    nodes.forEach((n, i) => { targets[n.id] = { x: padX + xs[i], y: padY + ys[i] }; });
+    const cfg = { targets, xK: 0.34, yK: 0.34, charge: 0, gap: 0, gapPerW: 0, collidePad: 34 * u, collideIters: 3 };
+    for (let i = 0; i < 260; i++) {           // ease the pull to the map position, then let collisions win
+      const k = 0.03 + 0.31 * (1 - i / 260);
+      cfg.xK = cfg.yK = k;
+      simulate(0.7, cfg, null);
+    }
+    cfg.xK = cfg.yK = 0;
+    for (let i = 0; i < 40; i++) simulate(0, cfg, null);
+    const relaxed = {};
+    nodes.forEach(n => { relaxed[n.id] = { x: n.x, y: n.y }; });
+    return relaxed;
+  }
+
+  /* ===================================================================
+     7. RENDER
+     =================================================================== */
+  function renderPositions() {
+    for (let i = 0; i < links.length; i++) {
+      const l = links[i], e = linkEls[l.id];
+      const x1 = l.source.x, y1 = l.source.y, x2 = l.target.x, y2 = l.target.y;
+      e.hit.setAttribute('x1', x1); e.hit.setAttribute('y1', y1); e.hit.setAttribute('x2', x2); e.hit.setAttribute('y2', y2);
+      e.vis.setAttribute('x1', x1); e.vis.setAttribute('y1', y1); e.vis.setAttribute('x2', x2); e.vis.setAttribute('y2', y2);
+      // intensity badge sits in the middle of the visible part of the edge
+      const dx = x2 - x1, dy = y2 - y1, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const t = Math.max(0.12, Math.min(0.88, (l.source.r + (d - l.source.r - l.target.r) / 2) / d));
+      e.lg.setAttribute('transform', 'translate(' + (x1 + dx * t) + ',' + (y1 + dy * t) + ')');
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      nodeEls[n.id].g.setAttribute('transform', 'translate(' + n.x + ',' + n.y + ')');
+    }
+  }
+
+  function applyTransform() {
+    vp.setAttribute('transform', 'translate(' + T.x + ',' + T.y + ') scale(' + T.k + ')');
+  }
+  function setView(x, y, k, animate) {
+    const from = { x: T.x, y: T.y, k: T.k };
+    if (!animate) { T.x = x; T.y = y; T.k = k; applyTransform(); return; }
+    const mine = epoch, t0 = performance.now(), dur = 420;
+    (function step(now) {
+      if (mine !== epoch) return;
+      const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
+      T.x = from.x + (x - from.x) * e; T.y = from.y + (y - from.y) * e; T.k = from.k + (k - from.k) * e;
+      applyTransform();
+      if (t < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function fitView(animate) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    nodes.forEach(n => {
+      x0 = Math.min(x0, n.x - n.r); x1 = Math.max(x1, n.x + n.r);
+      y0 = Math.min(y0, n.y - n.r); y1 = Math.max(y1, n.y + n.r + 34 * u);
+    });
+    const pad = 30, topPad = 20;
+    const botPad = Math.min(size.h * 0.3, $('#legend').offsetHeight + 24);   // keep the legend strip clear
+    const k = Math.max(0.3, Math.min(1.4, Math.min((size.w - 2 * pad) / (x1 - x0), (size.h - topPad - botPad) / (y1 - y0))));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    setView(size.w / 2 - k * cx, topPad + (size.h - topPad - botPad) / 2 - k * cy, k, animate);
+  }
+  function toGraph(cx, cy) {
+    const r = svg.getBoundingClientRect();
+    return { x: (cx - r.left - T.x) / T.k, y: (cy - r.top - T.y) / T.k };
+  }
+  function zoomAt(px, py, f) {
+    const k = Math.max(0.3, Math.min(4, T.k * f));
+    T.x = px - (px - T.x) * (k / T.k); T.y = py - (py - T.y) * (k / T.k); T.k = k;
+    userMoved = true;
+    applyTransform();
+  }
+
+  function tweenNodes(targets, done) {
+    const mine = epoch;
+    const from = nodes.map(n => ({ x: n.x, y: n.y }));
+    const t0 = performance.now(), dur = 700;
+    (function step(now) {
+      if (mine !== epoch) return;
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      nodes.forEach((n, i) => { n.x = from[i].x + (targets[n.id].x - from[i].x) * e; n.y = from[i].y + (targets[n.id].y - from[i].y) * e; n.vx = n.vy = 0; });
+      renderPositions();
+      if (t < 1) requestAnimationFrame(step); else if (done) done();
+    })(t0);
+  }
+
+  /* ===================================================================
+     8. HIGHLIGHTING, SELECTION, TOOLTIP
+     =================================================================== */
+  function applyHighlight() {
+    const sel = state.selected;
+    const focusNode = state.hoverNode || (sel && sel.type === 'club' ? sel.id : null);
+    const focusLink = state.hoverLink != null ? state.hoverLink : (sel && sel.type === 'link' ? sel.id : null);
+    const near = new Set(), act = new Set();
+    if (focusNode) {
+      near.add(focusNode);
+      visible.forEach(l => { if (l.source.id === focusNode || l.target.id === focusNode) { near.add(l.source.id); near.add(l.target.id); act.add(l.id); } });
+    }
+    if (focusLink != null) { const l = links[focusLink]; near.add(l.source.id); near.add(l.target.id); act.add(l.id); }
+    const any = !!focusNode || focusLink != null;
+    nodes.forEach(n => {
+      const g = nodeEls[n.id].g;
+      g.classList.toggle('active', n.id === focusNode);
+      g.classList.toggle('near', any && near.has(n.id));
+      g.classList.toggle('dim', any && !near.has(n.id));
+    });
+    links.forEach(l => {
+      const e = linkEls[l.id];
+      e.g.classList.toggle('active', act.has(l.id));
+      e.g.classList.toggle('dim', any && !act.has(l.id));
+      e.lg.classList.toggle('show', act.has(l.id));
+    });
+  }
+
+  function selectClub(id) {
+    state.selected = id ? { type: 'club', id } : null;
+    state.hoverNode = null; state.hoverLink = null;
+    teamSelect.value = id ? ds.key + '::' + id : '';
+    renderPanel(); applyHighlight();
+  }
+  function selectLink(id) {
+    state.selected = { type: 'link', id };
+    state.hoverNode = null; state.hoverLink = null;
+    teamSelect.value = '';
+    renderPanel(); applyHighlight();
+  }
+
+  function showTip(html, cx, cy) {
+    tip.innerHTML = html; tip.hidden = false;
+    const r = stage.getBoundingClientRect();
+    let x = cx - r.left + 16, y = cy - r.top + 16;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (x + tw > r.width - 8) x = cx - r.left - tw - 14;
+    if (y + th > r.height - 8) y = cy - r.top - th - 12;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  function nodeTip(n) {
+    const rs = links.filter(l => l.source === n || l.target === n);
+    if (!rs.length) return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + esc(noRivalText()) + '</div>';
+    const best = rs.reduce((p, q) => q.weight > p.weight ? q : p);
+    const other = best.source === n ? best.target : best.source;
+    return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + ' · strongest: ' + esc(other.name) + ' (' + best.weight + ')</div>';
+  }
+  function linkTip(l) {
+    return '<div class="t-title">' + esc(pairName(l)) + '</div>' +
+      '<div class="t-sub">' + badgeHtml(l.type) + (l.name ? '<span>' + esc(l.name) + '</span>' : '') + '</div>' +
+      '<div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div>' +
+      '<div class="t-score">Intensity ' + l.weight + ' / 10</div>' +
+      '<div class="t-note">' + esc(l.note) + '</div>';
+  }
+
+  /* ===================================================================
+     9. SIDE PANEL
+     =================================================================== */
+  function overviewHtml() {
+    const top = links.slice().sort((p, q) => q.weight - p.weight || pairName(p).localeCompare(pairName(q))).slice(0, 12);
+    return '' +
+      '<section><h2>Biggest rivalries</h2><ol class="toplist">' +
+      top.map((l, i) => '<li data-link="' + l.id + '" tabindex="0" role="button" aria-label="' + esc(pairName(l)) + ', intensity ' + l.weight + ' of 10, ' + typeLabel(l.type) + '">' +
+        '<span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(l.source.name) + ' <em>v</em> ' + esc(l.target.name) + '</span>' + badgeHtml(l.type) + '<span class="sc">' + l.weight + '</span></li>').join('') +
+      '</ol></section>' +
+      '<section class="howto"><h2>How to read it</h2><ul>' +
+      '<li><b>Edge thickness</b> is rivalry intensity, 1–10.</li>' +
+      '<li><b>Edge colour</b> is the kind of rivalry: ' + esc(typeLabel('derby').toLowerCase()) + ', ' + esc(typeLabel('historic').toLowerCase()) + ' or ' + esc(typeLabel('modern').toLowerCase()) + '.</li>' +
+      '<li><b>Node size</b> is the ' + esc(ds.unit) + '’s total rivalry intensity.</li>' +
+      '<li>Hover a team or a line to explore, click to pin it, drag a team to rearrange (Reset puts it back), scroll to zoom.</li>' +
+      '</ul></section>' +
+      '<section class="howto"><h2>How it works</h2><ul>' +
+      '<li>Pick a competition above, then choose a team from the <b>Team</b> drop box to highlight its rivals.</li>' +
+      '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
+      '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams.</li>' +
+      '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
+      '</ul></section>' +
+      '<section class="howto"><h2>About this dataset</h2>' + ds.about.map(p => '<p>' + esc(p) + '</p>').join('') +
+      '<p class="muted">' + esc(ds.source) + '</p></section>';
+  }
+
+  function clubHtml(n) {
+    const rs = links.filter(l => l.source === n || l.target === n)
+      .map(l => ({ l, other: l.source === n ? l.target : l.source }))
+      .sort((p, q) => q.l.weight - p.l.weight || p.other.full.localeCompare(q.other.full));
+    return '' +
+      '<div class="club-head">' + dotHtml(n) + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
+      '<div class="muted">' + rankLabel(n) + ' · ' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + '</div></div></div>' +
+      (rs.length
+        ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-club="' + o.other.id + '" tabindex="0" role="button" aria-label="' + esc(o.other.full) + ', intensity ' + o.l.weight + ' of 10">' +
+            '<div class="r1">' + dotHtml(o.other) + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
+            '<div class="bar"><i style="width:' + o.l.weight * 10 + '%;background:' + TYPES[o.l.type].color + '"></i></div>' +
+            '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p></li>').join('') + '</ul>'
+        : '<p class="empty">' + esc(noRivalText()) + ': ' + esc(n.full) + '’s traditional enemies are all outside this list.</p>') +
+      '<div class="outside"><h2>' + esc(outsideLabel()) + '</h2><p>' + (n.outside.length ? esc(n.outside.join(', ')) : 'None: every major rival is in this list.') + '</p></div>' +
+      '<button class="btn clear" id="clearSel">Clear selection</button>';
+  }
+
+  function linkHtml(l) {
+    return '' +
+      '<div class="club-head">' + dotHtml(l.source) + dotHtml(l.target) + '<div><h2 class="club-name">' + esc(l.source.full) + ' v ' + esc(l.target.full) + '</h2>' +
+      '<div class="muted">' + (l.name ? esc(l.name) + ' · ' : '') + typeLabel(l.type) + '</div></div></div>' +
+      '<div class="meter"><div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div><span class="sc">' + l.weight + '<small>/10</small></span></div>' +
+      '<p class="note big">' + esc(l.note) + '</p>' +
+      '<div class="card-actions"><button class="btn" data-club="' + l.source.id + '">' + esc(l.source.full) + '</button><button class="btn" data-club="' + l.target.id + '">' + esc(l.target.full) + '</button></div>' +
+      '<button class="btn clear" id="clearSel">Clear selection</button>';
+  }
+
+  function renderPanel() {
+    const sel = state.selected;
+    if (!sel) panelBody.innerHTML = overviewHtml();
+    else if (sel.type === 'club') panelBody.innerHTML = clubHtml(nodeById[sel.id]);
+    else panelBody.innerHTML = linkHtml(links[sel.id]);
+    panelBody.scrollTop = 0;
+  }
+
+  panelBody.addEventListener('click', e => {
+    const club = e.target.closest('[data-club]'), link = e.target.closest('[data-link]');
+    if (e.target.closest('#clearSel')) selectClub(null);
+    else if (club) selectClub(club.dataset.club);
+    else if (link) selectLink(+link.dataset.link);
+  });
+  panelBody.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const club = e.target.closest('[data-club]'), link = e.target.closest('[data-link]');
+    if (club || link) { e.preventDefault(); (club ? selectClub(club.dataset.club) : selectLink(+link.dataset.link)); }
+  });
+  panelBody.addEventListener('pointerover', e => {
+    const link = e.target.closest('[data-link]');
+    if (link) { state.hoverLink = +link.dataset.link; applyHighlight(); }
+  });
+  panelBody.addEventListener('pointerout', e => {
+    const link = e.target.closest('[data-link]');
+    if (link) { state.hoverLink = null; applyHighlight(); }
+  });
+  teamSelect.addEventListener('change', () => {
+    const v = teamSelect.value;
+    if (!v) { selectClub(null); return; }
+    const parts = v.split('::');
+    if (parts[0] !== ds.key) switchDataset(parts[0]);   // choosing a team from another competition switches to it
+    selectClub(parts[1]);
+  });
+  tabsEl.addEventListener('click', e => {
+    const b = e.target.closest('.tab');
+    if (b && b.dataset.key !== ds.key) switchDataset(b.dataset.key);
+  });
+
+  /* ===================================================================
+     10. POINTER INTERACTION
+     =================================================================== */
+  let drag = null, pan = null;
+  const pointers = new Map();
+  let pinch = null;
+
+  function bindNode(n, g) {
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.stopPropagation(); e.preventDefault();
+      try { g.setPointerCapture(e.pointerId); } catch (_) {}
+      drag = { n, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+    });
+    g.addEventListener('pointermove', e => {
+      if (drag && drag.id === e.pointerId) {
+        const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+        if (!drag.moved && dx * dx + dy * dy > 16) { drag.moved = true; n.pinned = true; hideTip(); state.hoverNode = null; applyHighlight(); }
+        if (drag.moved) {
+          const p = toGraph(e.clientX, e.clientY);
+          n.x = p.x; n.y = p.y; n.vx = n.vy = 0; userMoved = true;
+          kick(0.3); renderPositions();
+        }
+      } else if (!drag) showTip(nodeTip(n), e.clientX, e.clientY);
+    });
+    const end = e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const moved = drag.moved;
+      drag = null;
+      if (moved) kick(0.15);          // the node stays where it was dropped until Reset
+      else { n.pinned = false; selectClub(state.selected && state.selected.type === 'club' && state.selected.id === n.id ? null : n.id); }
+    };
+    g.addEventListener('pointerup', end);
+    g.addEventListener('pointercancel', end);
+    g.addEventListener('pointerenter', e => { if (drag) return; state.hoverNode = n.id; applyHighlight(); showTip(nodeTip(n), e.clientX, e.clientY); });
+    g.addEventListener('pointerleave', () => { if (drag && drag.n === n) return; if (state.hoverNode === n.id) state.hoverNode = null; applyHighlight(); hideTip(); });
+    g.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectClub(state.selected && state.selected.type === 'club' && state.selected.id === n.id ? null : n.id); }
+    });
+  }
+
+  function bindLink(l, g) {
+    g.addEventListener('pointerenter', e => { if (drag || pan) return; state.hoverLink = l.id; applyHighlight(); showTip(linkTip(l), e.clientX, e.clientY); });
+    g.addEventListener('pointermove', e => { if (drag || pan) return; showTip(linkTip(l), e.clientX, e.clientY); });
+    g.addEventListener('pointerleave', () => { if (state.hoverLink === l.id) state.hoverLink = null; applyHighlight(); hideTip(); });
+    g.addEventListener('click', e => { e.stopPropagation(); selectLink(l.id); });
+  }
+
+  svg.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {                 // start pinch
+      const p = Array.from(pointers.values());
+      pinch = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), k: T.k };
+      pan = null; return;
+    }
+    if (e.target.closest('.node') || e.target.closest('.link')) return;
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: T.x, ty: T.y, moved: false };
+    svg.classList.add('panning');
+  });
+  svg.addEventListener('pointermove', e => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) {
+      const p = Array.from(pointers.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      const r = svg.getBoundingClientRect();
+      zoomAt((p[0].x + p[1].x) / 2 - r.left, (p[0].y + p[1].y) / 2 - r.top, pinch.k * d / pinch.d / T.k);
+      return;
+    }
+    if (!pan || pan.id !== e.pointerId) return;
+    const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+    if (!pan.moved && dx * dx + dy * dy > 9) pan.moved = true;
+    if (pan.moved) { T.x = pan.tx + dx; T.y = pan.ty + dy; userMoved = true; applyTransform(); }
+  });
+  const endPan = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pan || pan.id !== e.pointerId) return;
+    const moved = pan.moved;
+    pan = null; svg.classList.remove('panning');
+    if (!moved && !(e.target.closest && e.target.closest('.link'))) selectClub(null);
+  };
+  svg.addEventListener('pointerup', endPan);
+  svg.addEventListener('pointercancel', endPan);
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-dy * 0.0016));
+  }, { passive: false });
+
+  /* ===================================================================
+     11. CONTROLS
+     =================================================================== */
+  const minW = $('#minW'), minWOut = $('#minWOut');
+  minW.addEventListener('input', () => {
+    state.minW = +minW.value; minWOut.textContent = state.minW;
+    refreshVisible(); applyHighlight(); kick(0.35, true);
+  });
+  document.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+    const t = btn.dataset.type;
+    state.types[t] = !state.types[t];
+    btn.classList.toggle('on', state.types[t]); btn.setAttribute('aria-pressed', state.types[t]);
+    refreshVisible(); applyHighlight(); kick(0.35, true);
+  }));
+  function setLayout(mode) {
+    if (mode === state.layout) return;
+    state.layout = mode;
+    document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.layout === mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    alpha = 0; pendingFit = false;
+    nodes.forEach(n => { n.pinned = false; });
+    if (mode === 'geo') tweenNodes(geoTargets(), () => fitView(true));
+    else kick(0.9, true);
+    userMoved = false;
+  }
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setLayout(b.dataset.layout)));
+  $('#zoomIn').addEventListener('click', () => zoomAt(size.w / 2, size.h / 2, 1.25));
+  $('#zoomOut').addEventListener('click', () => zoomAt(size.w / 2, size.h / 2, 0.8));
+  $('#fitBtn').addEventListener('click', () => fitView(true));
+  $('#resetBtn').addEventListener('click', () => {
+    state.minW = 3; minW.value = 3; minWOut.textContent = 3;
+    Object.keys(state.types).forEach(t => { state.types[t] = true; });
+    document.querySelectorAll('.chip').forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', true); });
+    selectClub(null); refreshVisible();
+    nodes.forEach(n => { n.pinned = false; });
+    if (state.layout !== 'force') { state.layout = 'force'; document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.layout === 'force'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+    userMoved = false;
+    kick(0.9, true);
+  });
+
+  /* ---------- PNG export (graph + embedded legend) ---------- */
+  $('#exportBtn').addEventListener('click', function () {
+    const w = Math.round(svg.clientWidth), h0 = Math.round(svg.clientHeight);
+    const top = 70, foot = 52, h = h0 + top + foot;  // extra bands for the title and the legend
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', SVGNS); clone.setAttribute('width', w); clone.setAttribute('height', h);
+    clone.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    const st = S('style', null, clone);
+    st.textContent = document.getElementById('svg-css').textContent;
+    const gdefs = S('defs', null, clone);
+    const grad = S('radialGradient', { id: 'expbg', cx: '32%', cy: '18%', r: '95%' }, gdefs);
+    S('stop', { offset: '0%', 'stop-color': '#16233f' }, grad);
+    S('stop', { offset: '55%', 'stop-color': '#0b1222' }, grad);
+    S('stop', { offset: '100%', 'stop-color': '#070c18' }, grad);
+    const vpClone = clone.querySelector('.viewport');
+    vpClone.setAttribute('transform', 'translate(' + T.x + ',' + (T.y + top) + ') scale(' + T.k + ')');
+    const bg = S('rect', { x: 0, y: 0, width: w, height: h, fill: 'url(#expbg)' });
+    clone.insertBefore(bg, vpClone);
+    clone.querySelectorAll('.hit').forEach(n => n.remove());
+    const title = S('text', { x: 22, y: 34, fill: '#e9effb', 'font-size': 18, 'font-weight': 700 }, clone);
+    title.textContent = ds.title;
+    const sub = S('text', { x: 22, y: 54, fill: '#94a3c0', 'font-size': 12.5 }, clone);
+    sub.textContent = ds.season + ' · thicker edge = bigger rivalry (1–10)';
+    // legend strip along the bottom, same reading as the on-screen legend
+    const ls = Math.min(1, (w - 36) / 912), lg = S('g', { transform: 'translate(18,' + (h - 50) + ') scale(' + ls + ')' }, clone);
+    S('rect', { x: 0, y: 0, width: 912, height: 38, rx: 10, fill: 'rgba(10,16,31,0.9)', stroke: 'rgba(255,255,255,0.12)' }, lg);
+    const lt = S('text', { x: 14, y: 23, fill: '#e9effb', 'font-size': 10.5, 'font-weight': 700, 'letter-spacing': '.7' }, lg);
+    lt.textContent = 'INTENSITY';
+    [10, 8, 6, 4, 3].forEach((v, i) => {
+      const x = 100 + i * 45;
+      S('line', { x1: x + 3, y1: 19, x2: x + 17, y2: 19, stroke: '#c9d4ea', 'stroke-opacity': opacityFor(v), 'stroke-width': (widthFor(v) * u * T.k).toFixed(2), 'stroke-linecap': 'round' }, lg);
+      const t = S('text', { x: x + 26, y: 23, fill: '#94a3c0', 'font-size': 11 }, lg);
+      t.textContent = v;
+    });
+    TYPE_KEYS.forEach((k, i) => {
+      const x = 326 + i * 134;
+      S('line', { x1: x, y1: 19, x2: x + 20, y2: 19, stroke: TYPES[k].color, 'stroke-width': 5, 'stroke-linecap': 'round' }, lg);
+      const t = S('text', { x: x + 27, y: 23, fill: '#c9d4ea', 'font-size': 11 }, lg);
+      t.textContent = typeLabel(k);
+    });
+    const note = S('text', { x: 716, y: 23, fill: '#94a3c0', 'font-size': 10 }, lg);
+    note.textContent = 'Node size = total rivalry intensity';
+    const xml = new XMLSerializer().serializeToString(clone);
+    const img = new Image();
+    img.onload = function () {
+      const scale = 2, c = document.createElement('canvas');
+      c.width = w * scale; c.height = h * scale;
+      const ctx = c.getContext('2d');
+      ctx.scale(scale, scale); ctx.drawImage(img, 0, 0, w, h);
+      c.toBlob(function (blob) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = ds.key + '-rivalry-graph.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }, 'image/png');
+    };
+    img.onerror = function () { alert('Sorry, the PNG export is not supported in this browser.'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  });
+
+  /* ===================================================================
+     12. DATASET SWITCHING AND INIT
+     =================================================================== */
+  function measure() {
+    const r = stage.getBoundingClientRect();
+    size = { w: Math.max(320, r.width), h: Math.max(300, r.height) };
+    u = Math.max(0.7, Math.min(1.3, Math.min(size.w / 1248, size.h / 840)));
+  }
+  function applyScale() {
+    svg.style.setProperty('--name-size', Math.max(9.5, 11.5 * u).toFixed(2) + 'px');
+    svg.style.setProperty('--sub-size', Math.max(8.5, 10 * u).toFixed(2) + 'px');
+    nodes.forEach(n => {
+      const e = nodeEls[n.id];
+      n.r = n.baseR * u;
+      e.halo.setAttribute('r', (n.r + 5 * u).toFixed(2));
+      e.dot.setAttribute('r', n.r.toFixed(2));
+      e.code.setAttribute('font-size', fontFor(n.r));
+      e.name.setAttribute('y', (n.r + 14 * u).toFixed(2));
+      if (e.sub) e.sub.setAttribute('y', (n.r + 27 * u).toFixed(2));
+    });
+    links.forEach(l => linkEls[l.id].vis.setAttribute('stroke-width', (widthFor(l.weight) * u).toFixed(2)));
+    buildLegend();
+  }
+
+  function switchDataset(key, fromHistory) {
+    epoch++;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    alpha = 0; pendingFit = false; userMoved = false;
+    drag = null; pan = null; pinch = null; pointers.clear();
+    hideTip();
+    state.selected = null; state.hoverNode = null; state.hoverLink = null;
+    seed = 12345;
+    buildGraph(key);
+    buildElements();
+    refreshDatasetUi();
+    measure();
+    applyScale();
+    refreshVisible();
+    nodes.forEach((n, i) => {
+      const rad = 14 * Math.sqrt(i + 0.5), ang = i * 2.39996323;
+      n.x = size.w / 2 + rad * Math.cos(ang); n.y = size.h / 2 + rad * Math.sin(ang);
+    });
+    if (state.layout === 'geo') {
+      const t = geoTargets();
+      nodes.forEach(n => { n.x = t[n.id].x; n.y = t[n.id].y; n.vx = n.vy = 0; });
+    } else {
+      settle();
+    }
+    renderPositions();
+    applyTransform();
+    fitView(false);
+    teamSelect.value = '';
+    renderPanel();
+    applyHighlight();
+    // keep the address bar in step, so a competition can be linked to and Back works
+    if (history.replaceState) {
+      try {
+        if (!fromHistory && location.hash !== '#' + ds.key) history.pushState(null, '', '#' + ds.key);
+        else if (location.hash !== '#' + ds.key) history.replaceState(null, '', '#' + ds.key);
+      } catch (_) {}
+    }
+  }
+
+  buildPickers();
+  const keyFromHash = () => {
+    const k = (location.hash || '').replace(/^#/, '');
+    return DATASETS.some(d => d.key === k) ? k : null;
+  };
+  const startKey = keyFromHash() || DATASETS[0].key;
+  switchDataset(startKey);
+  window.addEventListener('popstate', () => { const k = keyFromHash(); if (k && k !== ds.key) switchDataset(k, true); });
+
+  let resizeTimer = 0;
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const before = size, beforeU = u;
+        measure();
+        if (Math.abs(before.w - size.w) < 2 && Math.abs(before.h - size.h) < 2) return;
+        // keep the picture centred on the new size and refit straight away, then let it relax
+        const dx = (size.w - before.w) / 2, dy = (size.h - before.h) / 2;
+        nodes.forEach(n => { n.x += dx; n.y += dy; });
+        renderPositions();
+        applyScale();
+        if (state.layout === 'geo') { tweenNodes(geoTargets(), () => { if (!userMoved) fitView(true); }); }
+        else { if (!userMoved) fitView(true); kick(beforeU === u ? 0.25 : 0.6, true); }
+      }, 120);
+    }).observe(stage);
+  }
+})();
+</script>
+</body>
+</html>

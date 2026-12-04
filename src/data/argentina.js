@@ -1,0 +1,77 @@
+/*
+ * Liga Profesional de Fútbol (Argentina) — 2026 season (Apertura + Clausura)
+ * color = primary kit colour, ring = secondary colour, lat/lon = stadium.
+ * Rivalry intensity (w, 1–10) is an editorial judgement.
+ */
+module.exports = {
+  key: 'argentina',
+  tab: 'Argentina',
+  title: 'Argentine Liga Profesional rivalry graph',
+  season: '2026 season',
+  unit: 'club',
+  unitPlural: 'clubs',
+  typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
+  source: 'Club list: 2026 Liga Profesional (Apertura champions Belgrano; Aldosivi and Estudiantes de Río Cuarto relegated). Rivalries compiled from Wikipedia’s “Clásicos del fútbol argentino”.',
+  about: [
+    'Intensity is an editorial judgement, not a statistic. It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the clubs have met.',
+    'Only the 30 clubs in the 2026 Liga Profesional are shown. The clásico santafesino (Colón v Unión), the derby against San Martín de Tucumán and the Mar del Plata derby are missing because those rivals are outside the top flight, and many clubs have no traditional rival in the league at all.'
+  ],
+  nodes: [
+    { id:'ALD',  name:'Aldosivi',        full:'CA Aldosivi',                 color:'#FFFFFF', ring:'#007A3D', ink:'#006B32', lat:-38.0179, lon:-57.5825, region:'Buenos Aires (Mar del Plata)',     outside:['Alvarado'] },
+    { id:'AAAJ', name:'Argentinos Jrs',  full:'Argentinos Juniors',         color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6061, lon:-58.4726, region:'Buenos Aires (La Paternal)',      outside:['Ferro Carril Oeste','Nueva Chicago'] },
+    { id:'ATU',  name:'Atl. Tucumán',    full:'Atlético Tucumán',           color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-26.8127, lon:-65.1998, region:'Tucumán (San Miguel de Tucumán)', outside:['San Martín de Tucumán'] },
+    { id:'BAN',  name:'Banfield',        full:'CA Banfield',                color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.7506, lon:-58.3925, region:'Buenos Aires (Banfield)',          outside:['Temperley','Talleres de Remedios de Escalada'] },
+    { id:'BAR',  name:'Barracas',        full:'Barracas Central',           color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6475, lon:-58.3797, region:'Buenos Aires (Barracas)',          outside:['Atlanta'] },
+    { id:'BEL',  name:'Belgrano',        full:'CA Belgrano',                color:'#75AADB', ring:'#111111', ink:'#0B2A4A', lat:-31.4032, lon:-64.2068, region:'Córdoba (Alberdi)',               outside:['Racing de Córdoba'] },
+    { id:'BOC',  name:'Boca Juniors',    full:'CA Boca Juniors',            color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', lat:-34.6356, lon:-58.3648, region:'Buenos Aires (La Boca)',           outside:[] },
+    { id:'CCO',  name:'Central Córdoba', full:'Central Córdoba (SdE)',      color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-27.7681, lon:-64.2754, region:'Santiago del Estero',              outside:['Mitre','Güemes'] },
+    { id:'DYJ',  name:'Defensa y Just.', full:'Defensa y Justicia',         color:'#FFD100', ring:'#00843D', ink:'#0B2A4A', lat:-34.8211, lon:-58.2864, region:'Buenos Aires (Florencio Varela)', outside:['Arsenal de Sarandí'] },
+    { id:'RIE',  name:'Riestra',         full:'Deportivo Riestra',          color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6511, lon:-58.3742, region:'Buenos Aires (Pompeya)',           outside:['Nueva Chicago'] },
+    { id:'EDLP', name:'Estudiantes',     full:'Estudiantes de La Plata',    color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.9022, lon:-57.9387, region:'Buenos Aires (La Plata)',          outside:[] },
+    { id:'EDRC', name:'Estudiantes RC',  full:'Estudiantes de Río Cuarto',  color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-33.1236, lon:-64.3493, region:'Córdoba (Río Cuarto)',            outside:['Gimnasia de Mendoza'] },
+    { id:'GIM',  name:'Gimnasia LP',     full:'Gimnasia y Esgrima La Plata',color:'#FFFFFF', ring:'#0B1F4D', ink:'#0B1F4D', lat:-34.9111, lon:-57.9317, region:'Buenos Aires (La Plata)',          outside:[] },
+    { id:'GYM',  name:'Gimnasia (M)',    full:'Gimnasia y Esgrima de Mendoza', color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-32.8836, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
+    { id:'HUR',  name:'Huracán',         full:'CA Huracán',                 color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', lat:-34.6436, lon:-58.3964, region:'Buenos Aires (Parque Patricios)',  outside:['Ferro Carril Oeste'] },
+    { id:'IND',  name:'Independiente',   full:'CA Independiente',           color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6703, lon:-58.3711, region:'Buenos Aires (Avellaneda)',        outside:[] },
+    { id:'IRI',  name:'Ind. Rivadavia',  full:'Independiente Rivadavia',    color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-32.8872, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
+    { id:'INS',  name:'Instituto',       full:'CA Instituto',               color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.3833, lon:-64.1806, region:'Córdoba (Alta Córdoba)',          outside:['Racing de Córdoba'] },
+    { id:'LAN',  name:'Lanús',           full:'CA Lanús',                   color:'#7A1C2E', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.7081, lon:-58.3922, region:'Buenos Aires (Lanús)',            outside:['Talleres de Remedios de Escalada','Temperley'] },
+    { id:'NOB',  name:'Newell’s',        full:'Newell’s Old Boys',          color:'#111111', ring:'#E30613', ink:'#FFFFFF', lat:-32.9558, lon:-60.6394, region:'Santa Fe (Rosario)',               outside:[] },
+    { id:'PLA',  name:'Platense',        full:'CA Platense',                color:'#FFFFFF', ring:'#6B3A1E', ink:'#6B3A1E', lat:-34.5417, lon:-58.4764, region:'Buenos Aires (Vicente López)',     outside:['Chacarita Juniors'] },
+    { id:'RAC',  name:'Racing',          full:'Racing Club',                color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-34.6675, lon:-58.3686, region:'Buenos Aires (Avellaneda)',        outside:[] },
+    { id:'RIV',  name:'River Plate',     full:'CA River Plate',             color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', lat:-34.5453, lon:-58.4498, region:'Buenos Aires (Belgrano)',          outside:[] },
+    { id:'ROS',  name:'Rosario Central', full:'CA Rosario Central',         color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', lat:-32.9142, lon:-60.6817, region:'Santa Fe (Rosario)',               outside:[] },
+    { id:'SLO',  name:'San Lorenzo',     full:'San Lorenzo de Almagro',     color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', lat:-34.6522, lon:-58.4406, region:'Buenos Aires (Boedo)',             outside:[] },
+    { id:'SAR',  name:'Sarmiento',       full:'Sarmiento de Junín',         color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.5886, lon:-60.9422, region:'Buenos Aires (Junín)',            outside:['Douglas Haig'] },
+    { id:'TAL',  name:'Talleres',        full:'Talleres de Córdoba',        color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.3686, lon:-64.2464, region:'Córdoba (Chateau Carreras)',      outside:[] },
+    { id:'TIG',  name:'Tigre',           full:'CA Tigre',                   color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', lat:-34.4497, lon:-58.5425, region:'Buenos Aires (Victoria)',          outside:['Chacarita Juniors'] },
+    { id:'UNI',  name:'Unión',           full:'Unión de Santa Fe',          color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.6319, lon:-60.7161, region:'Santa Fe',                         outside:['Colón'] },
+    { id:'VEL',  name:'Vélez',           full:'Vélez Sarsfield',            color:'#FFFFFF', ring:'#0033A0', ink:'#0033A0', lat:-34.6350, lon:-58.5208, region:'Buenos Aires (Liniers)',           outside:['Ferro Carril Oeste','Chacarita Juniors'] }
+  ],
+  links: [
+    { a:'BOC',  b:'RIV',  w:10, type:'derby',    name:'Superclásico', note:'The superclásico between Argentina’s two most popular clubs, first played in 1913. It is the biggest club match in the Americas.' },
+    { a:'IND',  b:'RAC',  w:10, type:'derby',    name:'Clásico de Avellaneda', note:'The Avellaneda derby: the two stadiums are less than 300 metres apart, so the fans can hear each other.' },
+    { a:'ROS',  b:'NOB',  w:9,  type:'derby',    name:'Clásico rosarino', note:'The Rosario derby between the city’s two big clubs, and one of the most passionate in South America.' },
+    { a:'EDLP', b:'GIM',  w:9,  type:'derby',    name:'Clásico platense', note:'The La Plata derby, also called the “clásico de las diagonales” after the city’s famous diagonal avenues.' },
+    { a:'HUR',  b:'SLO',  w:8,  type:'derby',    name:'Clásico porteño', note:'The second-oldest of Buenos Aires’ major derbies, first played in 1915. Both clubs were founded in 1908, in the city’s working-class south.' },
+    { a:'BEL',  b:'TAL',  w:8,  type:'derby',    name:'Clásico cordobés', note:'The Córdoba derby between the city’s two most popular clubs, whose stadiums stand in different corners of the city.' },
+    { a:'GYM',  b:'IRI',  w:8,  type:'derby',    name:'Clásico mendocino', note:'The Mendoza derby between Gimnasia and Independiente Rivadavia, the two clubs from the city’s centre.' },
+    { a:'BOC',  b:'RAC',  w:7,  type:'historic', note:'The Avellaneda–La Boca derby, the second biggest in Buenos Aires, with a century of finals and insults.' },
+    { a:'BOC',  b:'IND',  w:7,  type:'historic', name:'Clásico de la fecha', note:'Boca and Independiente, the two clubs that dominated the Nacional championships of the 1970s and 1980s.' },
+    { a:'BAN',  b:'LAN',  w:7,  type:'derby',    name:'Clásico del Sur', note:'The southern derby between Banfield and Lanús, two neighbouring clubs from the south of Greater Buenos Aires.' },
+    { a:'RIV',  b:'RAC',  w:6,  type:'historic', note:'A fixture between two of the capital’s “big five” that has produced classic finals and a long history of crowd trouble.' },
+    { a:'RIV',  b:'IND',  w:6,  type:'historic', note:'The two most successful clubs of the 1960s and 1970s, whose meetings often decided the title and the Copa Libertadores.' },
+    { a:'AAAJ', b:'PLA',  w:6,  type:'derby',    name:'Clásico de la Zona Norte', note:'The northern-zone derby between Argentinos Juniors and Platense, neighbours in the north of the capital.' },
+    { a:'PLA',  b:'TIG',  w:6,  type:'derby',    name:'Clásico de la Zona Norte', note:'The northern-zone derby between Platense and Tigre, the two clubs from the north of Greater Buenos Aires.' },
+    { a:'IND',  b:'SLO',  w:5,  type:'historic', note:'A rivalry born in the 1970s Nacional championships, when Independiente and San Lorenzo were the two strongest sides in the country.' },
+    { a:'BOC',  b:'SLO',  w:5,  type:'historic', note:'Another of the capital’s big-five rivalries, with the 1970s Nacional tournaments as its peak.' },
+    { a:'RIV',  b:'SLO',  w:5,  type:'historic', note:'A big-five fixture with a long history of title deciders and bad-tempered finishes.' },
+    { a:'INS',  b:'TAL',  w:5,  type:'derby',    name:'Clásico cordobés', note:'A Córdoba derby between Instituto and Talleres, two clubs from the same city.' },
+    { a:'INS',  b:'BEL',  w:5,  type:'derby',    name:'Clásico cordobés', note:'A Córdoba derby between Instituto and Belgrano, whose stadiums are barely three kilometres apart.' },
+    { a:'RAC',  b:'SLO',  w:4,  type:'historic', note:'A big-five fixture that dates back to the amateur era and peaked in the 1970s.' },
+    { a:'AAAJ', b:'VEL',  w:4,  type:'historic', note:'Argentinos beat Vélez on penalties after a 1–1 draw in the 1985 Nacional final, the club’s last league title.' },
+    { a:'VEL',  b:'RIV',  w:4,  type:'historic', note:'River beat Vélez 3–0 in the second leg of the 1996 Copa Libertadores semi-final to reach the final, a tie that is still remembered in Liniers.' },
+    { a:'LAN',  b:'BOC',  w:4,  type:'modern',   note:'Lanús came from 2–0 down to beat Boca 4–3 on aggregate in the 2017 Copa Libertadores semi-final, one of the greatest comebacks in the competition’s history.' },
+    { a:'CCO',  b:'ATU',  w:4,  type:'derby',    name:'Clásico del Norte', note:'The northern derby between Central Córdoba of Santiago del Estero and Atlético Tucumán, two neighbouring provinces.' }
+  ]
+};
