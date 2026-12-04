@@ -29,9 +29,43 @@ const check = (name, ok, extra) => {
   await page.goto(file);
   await page.waitForTimeout(400);
 
+  const listOpen = () => page.evaluate(() => !document.getElementById('teamList').hidden);
+  const firstResult = () => page.$eval('#teamList li[data-i] .nm', e => e.textContent);
+  const search = q => page.fill('#teamSearch', q);
+
   check('default dataset is the Premier League', await page.evaluate(() => document.querySelector('.tab.on').dataset.key) === 'epl');
   check('nine competition tabs', (await page.$$('#dsTabs .tab')).length === 9);
-  check('team drop box has every team', (await page.$$eval('#teamSelect option', e => e.length)) === 207);
+
+  // ---- team search ----
+  await page.click('#teamSearch');
+  check('an empty box lists the competition on screen', (await page.$$('#teamList li[data-i]')).length === 20 && (await page.textContent('#teamList li.hint')).includes('206 teams'));
+  const all = await page.evaluate(() => DATASETS.map(d => ({ key: d.key, nodes: d.nodes.map(n => ({ id: n.id, full: n.full })) })));
+  const missing = await page.evaluate(list => {
+    const input = document.getElementById('teamSearch'), ul = document.getElementById('teamList'), bad = [];
+    list.forEach(d => d.nodes.forEach(n => {
+      input.value = n.id; input.dispatchEvent(new Event('input', { bubbles: true }));
+      const hit = Array.from(ul.querySelectorAll('li[data-i]')).some(li => li.dataset.key === d.key && li.querySelector('.nm').textContent === n.full);
+      if (!hit) bad.push(d.key + '::' + n.id);
+    }));
+    return bad;
+  }, all);
+  const teamCount = all.reduce((n, d) => n + d.nodes.length, 0);
+  check('search finds every one of the ' + teamCount + ' teams by its code', missing.length === 0, missing.join(' '));
+  await search('atletico');
+  check('search ignores accents', await firstResult() === 'Atlético de Madrid');
+  await search('man u');
+  check('search understands abbreviations', await firstResult() === 'Manchester United');
+  await search('london');
+  check('search matches cities and regions', (await page.$$('#teamList li[data-i]')).length === 11);
+  await search('zzzz');
+  check('no match says so', (await page.textContent('#teamList li.hint')).includes('No team matches'));
+  await page.keyboard.press('Escape');
+  check('Escape closes the list', !(await listOpen()));
+  await page.click('#graph', { position: { x: 700, y: 520 } });
+  await page.keyboard.press('/');
+  check('the / key jumps to the search box', await page.evaluate(() => document.activeElement.id) === 'teamSearch' && await listOpen());
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
 
   const expect = { epl: 20, laliga: 20, ligue1: 18, bundesliga: 18, seriea: 20, argentina: 30, brasileirao: 20, world: 30, nations: 30 };
   for (const key of Object.keys(expect)) {
@@ -49,15 +83,26 @@ const check = (name, ok, extra) => {
       info.n + ' nodes, ' + info.l + ' rivalries, ' + info.overlaps + ' overlaps, ' + info.outside + ' outside');
   }
 
-  await page.selectOption('#teamSelect', 'world::RMA');
+  await page.click('#teamSearch');
+  await search('real madrid');
+  await page.click('#teamList li[data-key="world"]');
   await page.waitForTimeout(300);
-  check('drop box switches competition and selects the team', await page.evaluate(() => document.querySelector('.tab.on').dataset.key) === 'world' && (await page.textContent('.club-name')) === 'Real Madrid');
+  check('a search result switches competition and selects the team',
+    await page.evaluate(() => document.querySelector('.tab.on').dataset.key) === 'world' && (await page.textContent('.club-name')) === 'Real Madrid' && (await page.inputValue('#teamSearch')) === 'Real Madrid');
   check('rivals highlighted, the rest dimmed', (await page.$$eval('#graph .node.near', e => e.length)) === 10 && (await page.$$eval('#graph .node.dim', e => e.length)) === 20);
-  await page.selectOption('#teamSelect', 'epl::BOU');
+  await page.click('#teamSearch');
+  await search('koln');
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  check('team with no rival explains itself', (await page.textContent('.empty')).includes('No rival'));
-
-  await page.selectOption('#teamSelect', 'epl::ARS');
+  check('Enter picks the first result', (await page.textContent('.club-name')) === '1. FC Köln' && (await page.inputValue('#teamSearch')) === '1. FC Köln' && !(await listOpen()));
+  await page.click('#teamSearch');
+  await search('bournemouth');
+  await page.click('#teamList li[data-key="epl"]');
+  await page.waitForTimeout(300);
+  check('a team with no rival explains itself', (await page.textContent('.club-name')) === 'AFC Bournemouth' && (await page.textContent('.empty')).includes('No rival'));
+  await page.click('#teamSearch');
+  await search('arsenal');
+  await page.click('#teamList li[data-key="epl"]');
   await page.waitForTimeout(200);
   const rival = await page.textContent('.rival .nm');
   await page.click('.rival');
@@ -132,6 +177,10 @@ const check = (name, ok, extra) => {
     });
     check('responsive at ' + w + '×' + h, info.outside === 0 && info.sw <= info.cw + 1, JSON.stringify(info));
   }
+  await page.click('#teamSearch');
+  await search('man');
+  const box = await page.evaluate(() => { const r = document.getElementById('teamList').getBoundingClientRect(); return { left: r.left, right: r.right, vw: innerWidth }; });
+  check('search results stay inside a phone screen', box.left >= 0 && box.right <= box.vw, JSON.stringify(box));
 
   await browser.close();
   if (errors.length) { console.log('\nProblems:\n  ' + errors.join('\n  ')); process.exit(1); }

@@ -66,11 +66,34 @@
   .ctl label { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
   .ctl output { color: var(--text); font-weight: 700; min-width: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
   input[type=range] { width: 116px; accent-color: var(--accent); margin: 0; }
-  select {
-    padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line);
-    background: #101a30; color: var(--text); font: inherit; font-size: 12.5px;
+  /* team search box */
+  .combo { position: relative; }
+  .combo-box { position: relative; display: flex; align-items: center; }
+  #teamSearch {
+    width: 236px; max-width: 100%; padding: 5px 26px 5px 28px; border-radius: 8px; border: 1px solid var(--line);
+    background: #101a30 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.6' cy='6.6' r='4.6' fill='none' stroke='%2394a3c0' stroke-width='1.6'/%3E%3Cpath d='M10.2 10.2L14 14' stroke='%2394a3c0' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") 8px center / 14px 14px no-repeat;
+    color: var(--text); font: inherit; font-size: 12.5px;
   }
-  #teamSelect { width: 210px; }
+  #teamSearch::placeholder { color: var(--muted); }
+  .combo-clear {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer;
+  }
+  .combo-clear:hover { background: rgba(255, 255, 255, .12); color: var(--text); }
+  .combo-clear[hidden] { display: none; }
+  .combo-list {
+    position: absolute; z-index: 20; top: calc(100% + 5px); left: 0; width: 330px; max-width: calc(100vw - 36px); max-height: 318px; overflow-y: auto;
+    margin: 0; padding: 4px; list-style: none; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16);
+    background: #0f1830; box-shadow: 0 14px 36px rgba(0, 0, 0, .6); scrollbar-width: thin;
+  }
+  .combo-list[hidden] { display: none; }
+  .combo-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12.5px; }
+  .combo-list li.over { background: rgba(143, 176, 255, .20); }
+  .combo-list .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .combo-list mark { background: rgba(143, 176, 255, .32); color: #fff; border-radius: 3px; padding: 0 1px; }
+  .combo-list .ds { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .combo-list li.hint { display: block; padding: 7px 8px 5px; color: var(--muted); font-size: 11.5px; cursor: default; }
 
   button { font: inherit; }
   .chip {
@@ -90,7 +113,7 @@
   }
   .btn:hover, .chip:hover, .seg button:hover { background: rgba(255, 255, 255, .10); }
   .btn.icon { width: 28px; padding: 5px 0; text-align: center; font-weight: 700; }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .stage { position: relative; flex: 1; min-height: 0; }
   #graph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -228,9 +251,13 @@
   <div class="main">
     <div class="left">
       <div class="toolbar" role="group" aria-label="Graph controls">
-        <div class="ctl">
-          <label for="teamSelect">Team</label>
-          <select id="teamSelect"></select>
+        <div class="ctl combo">
+          <label for="teamSearch">Team</label>
+          <div class="combo-box">
+            <input id="teamSearch" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="teamList" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search a team…">
+            <button class="combo-clear" id="teamClear" type="button" aria-label="Clear the team box" hidden>&times;</button>
+          </div>
+          <ul class="combo-list" id="teamList" role="listbox" aria-label="Teams" hidden></ul>
         </div>
         <div class="ctl">
           <label for="minW">Min intensity <output id="minWOut" for="minW">3</output></label>
@@ -1154,7 +1181,7 @@ module.exports = {
   const stage = $('#stage');
   const tip = $('#tip');
   const panelBody = $('#panelBody');
-  const teamSelect = $('#teamSelect');
+  const teamSearch = $('#teamSearch'), teamList = $('#teamList'), teamClear = $('#teamClear');
   const tabsEl = $('#dsTabs');
 
   const defs = S('defs', null, svg);
@@ -1213,16 +1240,23 @@ module.exports = {
     });
   }
 
-  // competition tabs and the team drop box are built once, from all datasets
+  // competition tabs and the team search index are built once, from all datasets
+  let allTeams = [];
   function buildPickers() {
     tabsEl.innerHTML = DATASETS.map(d => '<button class="tab" data-key="' + d.key + '" aria-pressed="false">' + esc(d.tab) + '</button>').join('');
-    teamSelect.innerHTML = '<option value="">Choose a team…</option>' + DATASETS.map(d => {
+    allTeams = [];
+    DATASETS.forEach(d => {
       const list = d.nodes.slice();
       if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
-      return '<optgroup label="' + esc(d.tab + ' · ' + d.season) + '">' +
-        list.map(n => '<option value="' + d.key + '::' + n.id + '">' + (n.rank !== undefined ? n.rank + '. ' : '') + esc(n.full) + '</option>').join('') +
-        '</optgroup>';
-    }).join('');
+      const totals = {};
+      d.links.forEach(l => { totals[l.a] = (totals[l.a] || 0) + l.w; totals[l.b] = (totals[l.b] || 0) + l.w; });
+      list.forEach(n => allTeams.push({
+        key: d.key, tab: d.tab, id: n.id, full: n.full, color: n.color, ring: n.ring, rank: n.rank, total: totals[n.id] || 0,
+        fname: fold(n.full), fid: fold(n.id),
+        hay: fold(n.full + ' ' + n.name + ' ' + n.id + ' ' + (n.region || '') + ' ' + d.tab),
+        fwords: fold(n.full + ' ' + n.name).split(/[^a-z0-9]+/).filter(Boolean)   // for abbreviations: "man u" -> Manchester United
+      }));
+    });
   }
 
   function refreshDatasetUi() {
@@ -1239,6 +1273,121 @@ module.exports = {
     });
   }
 
+  /* ---- team search: type part of a name, a three-letter code, a city or a competition to find any team ---- */
+  let comboOpen = false, comboItems = [], comboIndex = -1;
+  const FOLD = { 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'æ': 'ae', 'œ': 'oe', '’': "'", '‘': "'", '–': '-', '—': '-' };
+  const foldChar = c => FOLD[c] || c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const fold = s => Array.from(String(s), foldChar).join('');          // "São Paulo" -> "sao paulo", "Köln" -> "koln"
+
+  // the box shows the selected team, or is empty when nothing is selected
+  function syncSearch() {
+    const sel = state.selected && state.selected.type === 'club' ? nodeById[state.selected.id] : null;
+    teamSearch.value = sel ? sel.full : '';
+    teamClear.hidden = !teamSearch.value;
+  }
+
+  // best matches first: exact, then names that start with the words, then the earliest hit
+  function searchTeams(q) {
+    const tokens = fold(q).split(/\s+/).filter(Boolean);
+    if (!tokens.length) {
+      const mine = allTeams.filter(t => t.key === ds.key);
+      return { items: mine, total: mine.length, tokens };
+    }
+    const whole = tokens.join(' '), scored = [];
+    allTeams.forEach(t => {
+      let pos = Infinity;
+      for (const tok of tokens) { const i = t.hay.indexOf(tok); if (i < 0) return; if (i < pos) pos = i; }
+      let s = -Math.min(pos, 80) * 0.25;
+      if (t.fname === whole || t.fid === whole) s += 100;
+      else if (t.fname.startsWith(whole) || t.fid.startsWith(whole)) s += 60;
+      else if (t.fname.includes(whole)) s += 45;
+      else if (abbreviates(t.fwords, tokens)) s += 40;                // each word of the query starts a later word of the name
+      else if (t.fid.startsWith(tokens[0])) s += 20;
+      if (t.key === ds.key) s += 6;                                     // a tie goes to the competition on screen
+      scored.push({ t, s });
+    });
+    scored.sort((p, q) => q.s - p.s || q.t.total - p.t.total || p.t.full.localeCompare(q.t.full));   // then the bigger clubs
+    return { items: scored.slice(0, 40).map(o => o.t), total: scored.length, tokens };
+  }
+
+  // "man u" abbreviates "Manchester United", "man c" does not
+  function abbreviates(words, tokens) {
+    let from = 0;
+    for (const tok of tokens) {
+      let k = from;
+      while (k < words.length && !words[k].startsWith(tok)) k++;
+      if (k === words.length) return false;
+      from = k + 1;
+    }
+    return true;
+  }
+
+  // bold the letters that matched, keeping the accents of the real name
+  function highlight(text, tokens) {
+    let f = ''; const map = [];
+    for (let i = 0; i < text.length; i++) { const c = foldChar(text[i]); for (let k = 0; k < c.length; k++) map.push(i); f += c; }
+    const on = new Array(text.length).fill(false);
+    tokens.forEach(tok => {
+      if (!tok) return;
+      for (let at = f.indexOf(tok); at !== -1; at = f.indexOf(tok, at + tok.length)) {
+        for (let j = map[at]; j <= map[at + tok.length - 1]; j++) on[j] = true;
+      }
+    });
+    let out = '', i = 0;
+    while (i < text.length) {
+      let j = i;
+      while (j < text.length && on[j] === on[i]) j++;
+      out += on[i] ? '<mark>' + esc(text.slice(i, j)) + '</mark>' : esc(text.slice(i, j));
+      i = j;
+    }
+    return out;
+  }
+
+  function renderCombo(q) {
+    const res = searchTeams(q);
+    comboItems = res.items;
+    let html = comboItems.map((t, i) =>
+      '<li role="option" id="teamOpt' + i + '" data-i="' + i + '" data-key="' + t.key + '" aria-selected="false">' + dotHtml(t) +
+      '<span class="nm">' + highlight(t.full, res.tokens) + '</span>' +
+      (t.key !== ds.key ? '<span class="ds">' + esc(t.tab) + '</span>' : (t.rank !== undefined ? '<span class="ds">#' + t.rank + '</span>' : '')) +
+      '</li>').join('');
+    if (!comboItems.length) html = '<li class="hint">No team matches “' + esc(q.trim()) + '”</li>';
+    else if (res.total > comboItems.length) html += '<li class="hint">' + comboItems.length + ' of ' + res.total + ' matches: keep typing</li>';
+    else if (!res.tokens.length) html += '<li class="hint">Type to search all ' + allTeams.length + ' teams</li>';
+    teamList.innerHTML = html;
+    comboIndex = comboItems.length ? 0 : -1;
+    markCombo();
+  }
+  function markCombo() {
+    let cur = null;
+    teamList.querySelectorAll('li[data-i]').forEach(li => {
+      const on = +li.dataset.i === comboIndex;
+      li.setAttribute('aria-selected', on); li.classList.toggle('over', on);
+      if (on) cur = li;
+    });
+    if (cur) {
+      teamSearch.setAttribute('aria-activedescendant', cur.id);
+      const top = cur.offsetTop, bottom = top + cur.offsetHeight;
+      if (top < teamList.scrollTop) teamList.scrollTop = top;
+      else if (bottom > teamList.scrollTop + teamList.clientHeight) teamList.scrollTop = bottom - teamList.clientHeight;
+    } else teamSearch.removeAttribute('aria-activedescendant');
+  }
+  function openCombo(q) {
+    renderCombo(q === undefined ? teamSearch.value : q);
+    comboOpen = true; teamList.hidden = false; teamSearch.setAttribute('aria-expanded', 'true');
+  }
+  function closeCombo() {
+    if (!comboOpen) return;
+    comboOpen = false; teamList.hidden = true; teamSearch.setAttribute('aria-expanded', 'false');
+    teamSearch.removeAttribute('aria-activedescendant');
+  }
+  function pickTeam(t) {
+    closeCombo();
+    if (t.key !== ds.key) switchDataset(t.key);                    // a team from another competition switches to it
+    selectClub(t.id);
+    teamSearch.blur();
+  }
+
   /* ===================================================================
      5. FILTERS
      =================================================================== */
@@ -1251,7 +1400,7 @@ module.exports = {
     nodes.forEach(n => nodeEls[n.id].g.classList.toggle('orphan', !linked.has(n.id)));
     // a pinned rivalry that the filter has just hidden can no longer be shown
     if (state.selected && state.selected.type === 'link' && !isVisible(links[state.selected.id])) {
-      state.selected = null; state.hoverLink = null; teamSelect.value = '';
+      state.selected = null; state.hoverLink = null; syncSearch();
       renderPanel();
     }
   }
@@ -1482,13 +1631,13 @@ module.exports = {
   function selectClub(id) {
     state.selected = id ? { type: 'club', id } : null;
     state.hoverNode = null; state.hoverLink = null;
-    teamSelect.value = id ? ds.key + '::' + id : '';
+    syncSearch();
     renderPanel(); applyHighlight();
   }
   function selectLink(id) {
     state.selected = { type: 'link', id };
     state.hoverNode = null; state.hoverLink = null;
-    teamSelect.value = '';
+    syncSearch();
     renderPanel(); applyHighlight();
   }
 
@@ -1535,7 +1684,7 @@ module.exports = {
       '<li>Hover a team or a line to explore, click to pin it, drag a team to rearrange (Reset puts it back), scroll to zoom.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>How it works</h2><ul>' +
-      '<li>Pick a competition above, then choose a team from the <b>Team</b> drop box to highlight its rivals.</li>' +
+      '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
       '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
@@ -1598,12 +1747,47 @@ module.exports = {
     const link = e.target.closest('[data-link]');
     if (link) { state.hoverLink = null; applyHighlight(); }
   });
-  teamSelect.addEventListener('change', () => {
-    const v = teamSelect.value;
-    if (!v) { selectClub(null); return; }
-    const parts = v.split('::');
-    if (parts[0] !== ds.key) switchDataset(parts[0]);   // choosing a team from another competition switches to it
-    selectClub(parts[1]);
+  teamSearch.addEventListener('focus', () => {
+    const sel = state.selected && state.selected.type === 'club' ? nodeById[state.selected.id] : null;
+    if (sel && teamSearch.value === sel.full) { openCombo(''); teamSearch.select(); }   // start a new search straight away
+    else openCombo();
+  });
+  teamSearch.addEventListener('input', () => { openCombo(); });
+  teamSearch.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!comboOpen) { openCombo(); return; }
+      if (!comboItems.length) return;
+      comboIndex = (comboIndex + (e.key === 'ArrowDown' ? 1 : -1) + comboItems.length) % comboItems.length;
+      markCombo();
+    } else if (e.key === 'Enter') {
+      if (comboOpen && comboItems.length) { e.preventDefault(); pickTeam(comboItems[Math.max(0, comboIndex)]); }
+    } else if (e.key === 'Escape') {
+      if (comboOpen) { e.preventDefault(); closeCombo(); } else teamSearch.blur();
+    } else if (e.key === 'Tab') closeCombo();
+  });
+  teamSearch.addEventListener('blur', () => { syncSearch(); closeCombo(); });
+  teamList.addEventListener('pointerdown', e => { if (e.target.closest('li')) e.preventDefault(); });   // keep the focus in the box until the click lands
+  teamList.addEventListener('click', e => {
+    const li = e.target.closest('li[data-i]');
+    if (li) pickTeam(comboItems[+li.dataset.i]);
+  });
+  teamList.addEventListener('pointermove', e => {
+    const li = e.target.closest('li[data-i]');
+    if (li && +li.dataset.i !== comboIndex) { comboIndex = +li.dataset.i; markCombo(); }
+  });
+  teamClear.addEventListener('click', () => {
+    teamSearch.value = '';
+    if (state.selected) selectClub(null); else syncSearch();
+    teamSearch.focus();
+  });
+  // "/" jumps to the team box from anywhere
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    e.preventDefault();
+    teamSearch.focus(); teamSearch.select();
   });
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('.tab');
@@ -1852,7 +2036,7 @@ module.exports = {
     renderPositions();
     applyTransform();
     fitView(false);
-    teamSelect.value = '';
+    closeCombo(); syncSearch();
     renderPanel();
     applyHighlight();
     // keep the address bar in step, so a competition can be linked to and Back works

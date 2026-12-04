@@ -4,6 +4,8 @@ An interactive network visualiser that shows football teams as nodes and rivalri
 
 Everything lives in **one file, `index.html`**: no server, no build step, no external libraries or fonts. Open it in a browser and it works offline.
 
+**Live site:** <https://dimkadimon.github.io/football-rivalries/>
+
 Nine datasets are included:
 
 | Tab | Competition | Teams | Rivalries | List |
@@ -24,7 +26,7 @@ Nine datasets are included:
 
 1. Open `index.html` in any modern browser (double-click it, or serve the folder with any static server).
 2. Pick a competition from the tabs at the top.
-3. Choose a team from the **Team** drop box. The team and its rivals are highlighted, everything else fades, and the side panel lists every rivalry with a short note. The drop box contains every team from every competition, so choosing a team from another competition switches to it.
+3. Type a team name in the **Team** box (press `/` to jump to it from anywhere). It searches all 206 teams as you type: part of a name, a three-letter code, a city or a competition, with or without accents, and abbreviations such as “man u”. Use the arrow keys and Enter, or click a result. The team and its rivals are highlighted, everything else fades, and the side panel lists every rivalry with a short note. Picking a team from another competition switches to it.
 4. Hover a team or a line to preview it, click to pin it, drag a team to rearrange the picture, scroll or pinch to zoom, drag the background to pan.
 5. Use **Min intensity** and the three colour chips to hide the rivalries you are not interested in.
 6. Switch between the **Force** and **Geography** layouts.
@@ -102,6 +104,7 @@ With nothing selected the panel lists the twelve biggest rivalries, explains how
 
 - One global scale factor keeps the graph legible in a small pane and redraws on resize.
 - Every node is a focusable button: Tab to it and press Enter or Space to select it.
+- Press `/` to jump to the team search box from anywhere.
 - Under 900 px the side panel moves below the graph.
 - The page has no network requests at all.
 
