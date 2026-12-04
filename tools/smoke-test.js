@@ -174,8 +174,25 @@ const check = (name, ok, extra) => {
   await page.waitForTimeout(150);
   check('keyboard selects a node', (await page.textContent('.club-name')) === 'Chelsea');
 
+  const mapState = () => page.evaluate(() => {
+    const svg = document.getElementById('graph'), land = svg.querySelector('.map .land'), home = svg.querySelector('.map .home');
+    const bb = e => { const b = e.getBBox(); return { x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height }; };
+    const a = bb(land), b = bb(svg.querySelector('.nodes'));
+    return { on: svg.classList.contains('geo'), opacity: +getComputedStyle(svg.querySelector('.map')).opacity, d: land.getAttribute('d').length, home: home.getAttribute('d').length, overTeams: a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0 };
+  });
+  check('the map outline is hidden in the force layout', await page.evaluate(() => !document.getElementById('graph').classList.contains('geo')));
   await page.click('.seg button[data-layout="geo"]');
   await page.waitForTimeout(1200);
+  let ms = await mapState();
+  check('the map outline is shown in the geography layout', ms.on && ms.opacity === 1 && ms.d > 2000 && ms.overTeams && ms.home > 1000, JSON.stringify(ms));
+  for (const key of Object.keys(expect)) {
+    await page.click('#dsTabs .tab[data-key="' + key + '"]');
+    await page.waitForTimeout(500);
+    ms = await mapState();
+    check('map outline for ' + key, ms.on && ms.d > 2000 && ms.overTeams && (key === 'world' || key === 'nations' ? ms.home === 0 : ms.home > 1000), JSON.stringify(ms));
+  }
+  await page.click('#dsTabs .tab[data-key="epl"]');
+  await page.waitForTimeout(600);
   const geo = await page.evaluate(() => {
     const dots = Array.from(document.querySelectorAll('#graph .node .dot')).map(d => { const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; });
     let overlaps = 0;
@@ -183,8 +200,15 @@ const check = (name, ok, extra) => {
     return overlaps;
   });
   check('geography layout has no overlapping nodes', geo === 0);
+  const [geoPng] = await Promise.all([page.waitForEvent('download'), page.click('#exportBtn')]);
+  const geoTmp = path.join(require('os').tmpdir(), 'football-rivalries-smoke-geo.png');
+  await geoPng.saveAs(geoTmp);
+  check('export in the geography layout includes the map', fs.statSync(geoTmp).size > 200000, fs.statSync(geoTmp).size + ' bytes');
+  fs.unlinkSync(geoTmp);
   await page.click('.seg button[data-layout="force"]');
   await page.waitForTimeout(900);
+  ms = await mapState();
+  check('the map outline is hidden again in the force layout', !ms.on && ms.opacity === 0, JSON.stringify(ms));
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportBtn')]);
   const tmp = path.join(require('os').tmpdir(), 'football-rivalries-smoke.png');

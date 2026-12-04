@@ -133,6 +133,8 @@
   const shadow = S('filter', { id: 'shadow', x: '-35%', y: '-35%', width: '170%', height: '170%' }, defs);
   S('feDropShadow', { dx: 0, dy: 2, stdDeviation: 3, 'flood-color': '#000', 'flood-opacity': 0.55 }, shadow);
   const vp = S('g', { class: 'viewport' }, svg);
+  const gMap = S('g', { class: 'map' }, vp);              // country outlines, only shown in the Geography layout
+  const mapLand = S('path', { class: 'land' }, gMap), mapDetail = S('path', { class: 'land' }, gMap), mapHome = S('path', { class: 'home' }, gMap);
   const gLinks = S('g', { class: 'links' }, vp);
   const gNodes = S('g', { class: 'nodes' }, vp);
   const gLLabels = S('g', { class: 'llabels' }, vp);   // above the nodes so intensity badges are never hidden
@@ -474,25 +476,31 @@
 
   // schematic geography: stadium (or capital) latitude/longitude projected into the stage,
   // then relaxed so neighbouring clubs do not sit on top of each other
-  function axisPositions(vals, span, mix) {
+  function axisScale(vals, span, mix) {
     const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
     const sorted = vals.slice().sort((a, b) => a - b);
     const n = vals.length;
-    return vals.map(v => {
+    const rank = sorted.map(v => (sorted.indexOf(v) + sorted.lastIndexOf(v)) / 2 / (n - 1 || 1));   // ties share the middle rank
+    return v => {
       const lin = hi > lo ? (v - lo) / (hi - lo) : 0.5;
-      if (!mix) return lin * span;
+      if (!mix || v <= lo || v >= hi) return lin * span;      // beyond the teams the map keeps its true proportions
+      let a = 0, b = n - 1;
+      while (a < b) { const m = (a + b + 1) >> 1; if (sorted[m] <= v) a = m; else b = m - 1; }
+      const r = sorted[a] === v ? rank[a] : rank[a] + (v - sorted[a]) / (sorted[a + 1] - sorted[a]) * (rank[a + 1] - rank[a]);
       // world maps: blend in the rank so a dense continent is not squashed into a corner
-      const r = (sorted.indexOf(v) + sorted.lastIndexOf(v)) / 2 / (n - 1 || 1);
       return (lin * (1 - mix) + r * mix) * span;
-    });
+    };
+  }
+  function geoScales() {
+    const padX = 84 * u, padY = 58 * u, mix = ds.geoRank || 0;
+    const sx = axisScale(nodes.map(n => n.lon), size.w - 2 * padX, mix);
+    const sy = axisScale(nodes.map(n => -n.lat), size.h - 2 * padY, mix);
+    return { x: lon => padX + sx(lon), y: lat => padY + sy(-lat) };
   }
   function geoTargets() {
-    const padX = 84 * u, padY = 58 * u;
-    const mix = ds.geoRank || 0;
-    const xs = axisPositions(nodes.map(n => n.lon), size.w - 2 * padX, mix);
-    const ys = axisPositions(nodes.map(n => -n.lat), size.h - 2 * padY, mix);
+    const sc = geoScales();
     const targets = {};
-    nodes.forEach((n, i) => { targets[n.id] = { x: padX + xs[i], y: padY + ys[i] }; });
+    nodes.forEach(n => { targets[n.id] = { x: sc.x(n.lon), y: sc.y(n.lat) }; });
     const cfg = { targets, xK: 0.34, yK: 0.34, charge: 0, gap: 0, gapPerW: 0, collidePad: 34 * u, collideIters: 3 };
     for (let i = 0; i < 260; i++) {           // ease the pull to the map position, then let collisions win
       const k = 0.03 + 0.31 * (1 - i / 260);
@@ -505,6 +513,45 @@
     nodes.forEach(n => { relaxed[n.id] = { x: n.x, y: n.y }; });
     return relaxed;
   }
+
+  // map outlines: country rings stored as zigzag base-32 digits (see tools/build-map.js)
+  const MAP_LAST = '0123456789ABCDEFGHIJKLMNOPQRSTUV', MAP_MORE = 'abcdefghijklmnopqrstuvwxyz!#%()*';
+  const mapRings = {};
+  function decodeRings(str) {
+    if (mapRings[str]) return mapRings[str];
+    const rings = [];
+    let ring = null, i = 0, x = 0, y = 0;
+    const read = () => {
+      let u = 0, sh = 1, c;
+      while ((c = MAP_MORE.indexOf(str[i])) >= 0) { i++; u += c * sh; sh *= 32; }
+      u += LAST_DIGIT(str[i++]) * sh;
+      return u % 2 ? -((u + 1) / 2) : u / 2;
+    };
+    const LAST_DIGIT = c => MAP_LAST.indexOf(c);
+    while (i < str.length) {
+      if (str[i] === '~') { if (ring && ring.length >= 3) rings.push(ring); ring = null; x = 0; y = 0; i++; continue; }   // each ring starts from 0,0
+      x += read(); y += read();
+      (ring = ring || []).push([x / 100, y / 100]);
+    }
+    if (ring && ring.length >= 3) rings.push(ring);
+    return (mapRings[str] = rings);
+  }
+  function mapPath(str, sc) {
+    let d = '';
+    decodeRings(str).forEach(ring => {
+      for (let i = 0; i < ring.length; i++) d += (i ? 'L' : 'M') + sc.x(ring[i][0]).toFixed(1) + ' ' + sc.y(ring[i][1]).toFixed(1);
+      d += 'Z';
+    });
+    return d;
+  }
+  function buildMap() {
+    const region = MAP.regions[ds.key];
+    const sc = geoScales();
+    mapLand.setAttribute('d', region.land ? mapPath(MAP[region.land] || region.land, sc) : '');
+    mapDetail.setAttribute('d', region.detail ? mapPath(MAP[region.detail] || region.detail, sc) : '');
+    mapHome.setAttribute('d', region.home ? mapPath(MAP[region.home] || region.home, sc) : '');
+  }
+  function showMap(on) { svg.classList.toggle('geo', on); }
 
   /* ===================================================================
      7. RENDER
@@ -663,7 +710,7 @@
       '<section class="howto"><h2>How it works</h2><ul>' +
       '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals. A club that is in more than one competition has a button for each.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
-      '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams.</li>' +
+      '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams, on an outline of the map. The outline is schematic, stretched to fit the window, and teams are nudged apart so they do not overlap.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>About this dataset</h2>' + ds.about.map(p => '<p>' + esc(p) + '</p>').join('') +
@@ -890,6 +937,7 @@
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     alpha = 0; pendingFit = false;
     nodes.forEach(n => { n.pinned = false; });
+    showMap(mode === 'geo');
     if (mode === 'geo') tweenNodes(geoTargets(), () => fitView(true));
     else kick(0.9, true);
     userMoved = false;
@@ -905,6 +953,7 @@
     selectClub(null); refreshVisible();
     nodes.forEach(n => { n.pinned = false; });
     if (state.layout !== 'force') { state.layout = 'force'; document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.layout === 'force'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+    showMap(false);
     userMoved = false;
     kick(0.9, true);
   });
@@ -1006,6 +1055,8 @@
     refreshDatasetUi();
     measure();
     applyScale();
+    buildMap();
+    showMap(state.layout === 'geo');
     refreshVisible();
     nodes.forEach((n, i) => {
       const rad = 14 * Math.sqrt(i + 0.5), ang = i * 2.39996323;
@@ -1054,6 +1105,7 @@
         nodes.forEach(n => { n.x += dx; n.y += dy; });
         renderPositions();
         applyScale();
+        buildMap();
         if (state.layout === 'geo') { tweenNodes(geoTargets(), () => { if (!userMoved) fitView(true); }); }
         else { if (!userMoved) fitView(true); kick(beforeU === u ? 0.25 : 0.6, true); }
       }, 120);

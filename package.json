@@ -7,6 +7,7 @@
   "scripts": {
     "validate": "node tools/validate-data.js",
     "build": "node tools/build.js",
+    "map": "node tools/build-map.js",
     "check": "node tools/validate-data.js && node tools/build.js",
     "test": "node tools/smoke-test.js"
   }

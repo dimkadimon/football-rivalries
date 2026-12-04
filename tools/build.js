@@ -25,13 +25,19 @@ if (!fs.existsSync(path.join(root, flagsFile))) throw new Error('Missing ' + fla
 const flagsScript = '<script>\n/* Football rivalries — flags of the national teams (inline SVG). Generated from src/flags.js; do not edit by hand. */\n' +
   'const FLAGS = (function () {\n  const module = { exports: {} }, exports = module.exports;\n' + read(flagsFile).trim() + '\n  return module.exports;\n})();\n</script>';
 
+const mapFile = 'src/map.js';
+if (!fs.existsSync(path.join(root, mapFile))) throw new Error('Missing ' + mapFile);
+const wrap = (file, name, what) => '<script>\n/* Football rivalries — ' + what + '. Generated from ' + file + ' by tools/build.js; do not edit by hand. */\n' +
+  'const ' + name + ' = (function () {\n  const module = { exports: {} }, exports = module.exports;\n' + read(file).trim() + '\n  return module.exports;\n})();\n</script>';
+const mapScript = wrap(mapFile, 'MAP', 'country outlines for the Geography layout (Natural Earth, public domain)');
+
 let html = read('src/template.html');
 for (const marker of ['<!--__DATA__-->', '<!--__APP__-->']) {
   if (html.split(marker).length !== 2) throw new Error('Template must contain exactly one ' + marker);
 }
 html = html
   .replace('<!--__DATA__-->', () => dataScript)
-  .replace('<!--__APP__-->', () => flagsScript + '\n' + appScript)
+  .replace('<!--__APP__-->', () => flagsScript + '\n' + mapScript + '\n' + appScript)
   .replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- Football rivalries — MIT Licence, see LICENSE. Built ' + new Date().toISOString().slice(0, 10) + ' from src/ by tools/build.js -->');
 
 if (/\b(?:src|href)\s*=\s*["']https?:/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, ''))) {

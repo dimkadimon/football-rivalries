@@ -13,6 +13,26 @@ const order = ['epl', 'laliga', 'ligue1', 'bundesliga', 'seriea', 'argentina', '
 const datasets = files.map(f => require(path.join(dir, f))).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 
 const FLAGS = require(path.join(__dirname, '..', 'src', 'flags.js'));
+const MAP = require(path.join(__dirname, '..', 'src', 'map.js'));
+// same decoder as src/app.js: zigzag base-32 digits, '~' ends a ring, each ring starts from 0,0
+const MAP_LAST = '0123456789ABCDEFGHIJKLMNOPQRSTUV', MAP_MORE = 'abcdefghijklmnopqrstuvwxyz!#%()*';
+function decodeRings(str) {
+  const rings = [];
+  let ring = null, i = 0, x = 0, y = 0;
+  const read = () => {
+    let u = 0, sh = 1, c;
+    while ((c = MAP_MORE.indexOf(str[i])) >= 0) { i++; u += c * sh; sh *= 32; }
+    u += MAP_LAST.indexOf(str[i++]) * sh;
+    return u % 2 ? -((u + 1) / 2) : u / 2;
+  };
+  while (i < str.length) {
+    if (str[i] === '~') { if (ring && ring.length >= 3) rings.push(ring); ring = null; x = 0; y = 0; i++; continue; }
+    x += read(); y += read();
+    (ring = ring || []).push([x / 100, y / 100]);
+  }
+  if (ring && ring.length >= 3) rings.push(ring);
+  return rings;
+}
 const TYPES = ['derby', 'historic', 'modern'];
 const PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'band', 'belt'];
 const flagsUsed = new Set();
@@ -33,6 +53,19 @@ for (const ds of datasets) {
   }
   if (!Array.isArray(ds.about) || !ds.about.length) fail(ds, 'about must be a non-empty array');
   if (expected[ds.key] && ds.nodes.length !== expected[ds.key]) fail(ds, 'expected ' + expected[ds.key] + ' nodes, found ' + ds.nodes.length);
+
+  // map outline for the Geography layout
+  const region = MAP.regions[ds.key];
+  if (!region || typeof region.land !== 'string') fail(ds, 'no map outline in src/map.js');
+  else {
+    for (const part of ['land', 'detail', 'home']) {
+      const str = region[part] && (MAP[region[part]] || region[part]);
+      if (!str) { if (part === 'home' && !ds.geoRank) fail(ds, 'no home country outline in src/map.js'); continue; }
+      const rings = decodeRings(str);
+      if (!rings.length) fail(ds, 'map outline ' + part + ' is empty');
+      if (rings.some(r => r.some(p => !(p[0] >= -180.01 && p[0] <= 180.01 && p[1] >= -60.01 && p[1] <= 85.01)))) fail(ds, 'map outline ' + part + ' has a point outside the world');
+    }
+  }
 
   const ids = new Set();
   const names = new Set();

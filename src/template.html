@@ -218,6 +218,11 @@
 </style>
 <style id="svg-css">
   svg { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .map { opacity: 0; transition: opacity .45s; pointer-events: none; }
+  .geo .map { opacity: 1; }
+  .map path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .map .land { fill: #1b2947; stroke: #3b4f7b; stroke-width: 1; }
+  .map .home { fill: #24385f; stroke: #8aa8f0; stroke-width: 1.5; }
   .link .vis { stroke-linecap: round; stroke-opacity: var(--o, .5); transition: stroke-opacity .16s; pointer-events: none; }
   .link .hit { stroke: transparent; stroke-width: 18px; cursor: pointer; pointer-events: stroke; }
   .link.hidden { display: none; }
