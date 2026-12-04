@@ -10,6 +10,7 @@ module.exports = {
   title: 'International teams rivalry graph',
   season: 'FIFA men’s ranking, 18 Nov 2026',
   unit: 'national team',
+  nation: true,                       // national teams: the description shows the flag of the country
   unitPlural: 'national teams',
   rivalScope: 'the top 30',
   noRival: 'No rival in the top 30',

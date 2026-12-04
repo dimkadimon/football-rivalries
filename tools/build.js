@@ -20,6 +20,10 @@ const data = order.map(key => {
 
 const dataScript = '<script>\n/* Football rivalries — datasets. Generated from src/data by tools/build.js; do not edit by hand. */\nconst DATASETS = [];\n' + data + '\n</script>';
 const appScript = '<script>\n' + read('src/app.js').trim() + '\n</script>';
+const flagsFile = 'src/flags.js';
+if (!fs.existsSync(path.join(root, flagsFile))) throw new Error('Missing ' + flagsFile);
+const flagsScript = '<script>\n/* Football rivalries — flags of the national teams (inline SVG). Generated from src/flags.js; do not edit by hand. */\n' +
+  'const FLAGS = (function () {\n  const module = { exports: {} }, exports = module.exports;\n' + read(flagsFile).trim() + '\n  return module.exports;\n})();\n</script>';
 
 let html = read('src/template.html');
 for (const marker of ['<!--__DATA__-->', '<!--__APP__-->']) {
@@ -27,7 +31,7 @@ for (const marker of ['<!--__DATA__-->', '<!--__APP__-->']) {
 }
 html = html
   .replace('<!--__DATA__-->', () => dataScript)
-  .replace('<!--__APP__-->', () => appScript)
+  .replace('<!--__APP__-->', () => flagsScript + '\n' + appScript)
   .replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- Football rivalries — MIT Licence, see LICENSE. Built ' + new Date().toISOString().slice(0, 10) + ' from src/ by tools/build.js -->');
 
 if (/\b(?:src|href)\s*=\s*["']https?:/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, ''))) {

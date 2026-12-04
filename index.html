@@ -83,14 +83,18 @@
   .combo-clear:hover { background: rgba(255, 255, 255, .12); color: var(--text); }
   .combo-clear[hidden] { display: none; }
   .combo-list {
-    position: absolute; z-index: 20; top: calc(100% + 5px); left: 0; width: 330px; max-width: calc(100vw - 36px); max-height: 318px; overflow-y: auto;
+    position: absolute; z-index: 20; top: calc(100% + 5px); left: 0; width: 390px; max-width: calc(100vw - 36px); max-height: 318px; overflow-y: auto;
     margin: 0; padding: 4px; list-style: none; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16);
     background: #0f1830; box-shadow: 0 14px 36px rgba(0, 0, 0, .6); scrollbar-width: thin;
   }
   .combo-list[hidden] { display: none; }
-  .combo-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12.5px; }
-  .combo-list li.over { background: rgba(143, 176, 255, .20); }
-  .combo-list .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .combo-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12.5px; }
+  .combo-list li.over { background: rgba(255, 255, 255, .07); }
+  .combo-list .nm { flex: 1 1 130px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .combo-list .pills { display: flex; gap: 4px; margin-left: auto; }
+  .combo-list .pill { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .combo-list .pill i { font-style: normal; opacity: .8; }
+  .combo-list .pill.over { color: var(--text); border-color: var(--accent); background: rgba(143, 176, 255, .24); }
   .combo-list mark { background: rgba(143, 176, 255, .32); color: #fff; border-radius: 3px; padding: 0 1px; }
   .combo-list .ds { color: var(--muted); font-size: 11px; white-space: nowrap; }
   .combo-list li.hint { display: block; padding: 7px 8px 5px; color: var(--muted); font-size: 11.5px; cursor: default; }
@@ -143,7 +147,14 @@
   .tip .t-note { margin-top: 6px; color: #c6d1e6; }
   .tip .t-score { font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; }
 
-  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; flex: none; vertical-align: -1px; }
+  .emblem { display: inline-block; flex: none; height: var(--e, 20px); vertical-align: middle; }
+  .emblem svg { display: block; width: 100%; height: 100%; }
+  .emblem img, img.emblem { object-fit: contain; }
+  .emblem.flag { border-radius: 2.5px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, .30); }
+  .emblem.crest { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .6)); }
+  .emblem.e-s { --e: 20px; }
+  .emblem.e-m { --e: 30px; }
+  .emblem.e-l { --e: 58px; }
   .badge {
     font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
     border: 1px solid currentColor; white-space: nowrap; color: var(--c);
@@ -175,9 +186,9 @@
   .toplist em, .vs { font-style: normal; color: var(--muted); font-weight: 400; }
   .toplist .sc, .rival .sc { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: right; }
 
-  .club-head { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
-  .club-head .dot { width: 16px; height: 16px; border-width: 3px; }
-  .club-head h2 { margin: 0; font-size: 16px; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .club-head { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; }
+  .club-head h2 { margin: 0; font-size: 16.5px; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .club-head .vs { margin: 0 -2px; }
   .rivals { list-style: none; margin: 0 0 16px; padding: 0; }
   .rival { padding: 8px 9px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; }
   .rival:hover, .rival:focus-visible { background: rgba(255, 255, 255, .05); border-color: var(--line); outline: none; }
@@ -320,25 +331,25 @@ module.exports = {
     'Only the 20 clubs in the 2026–27 Premier League are shown, so several famous derbies are missing: Villa–Birmingham, Forest–Derby, Coventry–Leicester, Bournemouth–Southampton, Ipswich–Norwich. Pick a club to see who it dislikes outside the league.'
   ],
   nodes: [
-    {"id":"ARS", "name":"Arsenal", "full":"Arsenal", "color":"#EF0107", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.5549,"lon":-0.1084,"region":"North London", "outside":["West Ham United"]},
-    {"id":"AVL", "name":"Aston Villa", "full":"Aston Villa", "color":"#670E36", "ring":"#95BFE5", "ink":"#FFFFFF", "lat":52.5091,"lon":-1.8848,"region":"West Midlands", "outside":["Birmingham City", "West Bromwich Albion", "Wolverhampton Wanderers"]},
-    {"id":"BOU", "name":"Bournemouth", "full":"AFC Bournemouth", "color":"#DA291C", "ring":"#111111", "ink":"#FFFFFF", "lat":50.7348,"lon":-1.8383,"region":"Dorset (south coast)", "outside":["Southampton", "Portsmouth", "Reading"]},
-    {"id":"BRE", "name":"Brentford", "full":"Brentford", "color":"#E30613", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.4907,"lon":-0.2889,"region":"West London", "outside":["Queens Park Rangers"]},
-    {"id":"BHA", "name":"Brighton", "full":"Brighton & Hove Albion", "color":"#0057B8", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":50.8616,"lon":-0.0837,"region":"Sussex (south coast)", "outside":["Southampton", "Leicester City", "Portsmouth"]},
-    {"id":"CHE", "name":"Chelsea", "full":"Chelsea", "color":"#034694", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.4817,"lon":-0.191,"region":"West London", "outside":["West Ham United", "Queens Park Rangers", "Millwall"]},
+    {"id":"ARS", "name":"Arsenal", "full":"Arsenal", "color":"#EF0107", "ring":"#FFFFFF", "ink":"#FFFFFF", aka:["Arsenal FC","The Gunners"], "lat":51.5549,"lon":-0.1084,"region":"North London", "outside":["West Ham United"]},
+    {"id":"AVL", "name":"Aston Villa", "full":"Aston Villa", "color":"#670E36", "ring":"#95BFE5", "ink":"#FFFFFF", aka:["Aston Villa FC"], "lat":52.5091,"lon":-1.8848,"region":"West Midlands", "outside":["Birmingham City", "West Bromwich Albion", "Wolverhampton Wanderers"]},
+    {"id":"BOU", "name":"Bournemouth", "full":"AFC Bournemouth", "color":"#DA291C", "ring":"#111111", "ink":"#FFFFFF", pattern:"stripes", "lat":50.7348,"lon":-1.8383,"region":"Dorset (south coast)", "outside":["Southampton", "Portsmouth", "Reading"]},
+    {"id":"BRE", "name":"Brentford", "full":"Brentford", "color":"#E30613", "ring":"#FFFFFF", "ink":"#FFFFFF", pattern:"stripes", aka:["Brentford FC"], "lat":51.4907,"lon":-0.2889,"region":"West London", "outside":["Queens Park Rangers"]},
+    {"id":"BHA", "name":"Brighton", "full":"Brighton & Hove Albion", "color":"#0057B8", "ring":"#FFFFFF", "ink":"#FFFFFF", pattern:"stripes", "lat":50.8616,"lon":-0.0837,"region":"Sussex (south coast)", "outside":["Southampton", "Leicester City", "Portsmouth"]},
+    {"id":"CHE", "name":"Chelsea", "full":"Chelsea", "color":"#034694", "ring":"#FFFFFF", "ink":"#FFFFFF", aka:["Chelsea FC","The Blues"], "lat":51.4817,"lon":-0.191,"region":"West London", "outside":["West Ham United", "Queens Park Rangers", "Millwall"]},
     {"id":"COV", "name":"Coventry", "full":"Coventry City", "color":"#59CBE8", "ring":"#12264F", "ink":"#0B1E3A", "lat":52.4481,"lon":-1.4956,"region":"West Midlands", "outside":["Leicester City", "Birmingham City", "Wolverhampton Wanderers", "West Bromwich Albion"]},
-    {"id":"CRY", "name":"Crystal Palace", "full":"Crystal Palace", "color":"#1B458F", "ring":"#C4122E", "ink":"#FFFFFF", "lat":51.3983,"lon":-0.0855,"region":"South London", "outside":["Millwall", "Charlton Athletic"]},
-    {"id":"EVE", "name":"Everton", "full":"Everton", "color":"#003399", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":53.4247,"lon":-2.9987,"region":"Merseyside", "outside":["Tranmere Rovers"]},
-    {"id":"FUL", "name":"Fulham", "full":"Fulham", "color":"#FFFFFF", "ring":"#111111", "ink":"#111111", "lat":51.4749,"lon":-0.2217,"region":"West London", "outside":["Queens Park Rangers"]},
+    {"id":"CRY", "name":"Crystal Palace", "full":"Crystal Palace", "color":"#1B458F", "ring":"#C4122E", "ink":"#FFFFFF", pattern:"stripes", "lat":51.3983,"lon":-0.0855,"region":"South London", "outside":["Millwall", "Charlton Athletic"]},
+    {"id":"EVE", "name":"Everton", "full":"Everton", "color":"#003399", "ring":"#FFFFFF", "ink":"#FFFFFF", aka:["Everton FC","The Toffees"], "lat":53.4247,"lon":-2.9987,"region":"Merseyside", "outside":["Tranmere Rovers"]},
+    {"id":"FUL", "name":"Fulham", "full":"Fulham", "color":"#FFFFFF", "ring":"#111111", "ink":"#111111", aka:["Fulham FC"], "lat":51.4749,"lon":-0.2217,"region":"West London", "outside":["Queens Park Rangers"]},
     {"id":"HUL", "name":"Hull City", "full":"Hull City", "color":"#F5A12D", "ring":"#111111", "ink":"#111111", "lat":53.7461,"lon":-0.3675,"region":"Yorkshire (Humberside)", "outside":["Sheffield United", "Scunthorpe United", "Grimsby Town", "Leicester City"]},
     {"id":"IPS", "name":"Ipswich", "full":"Ipswich Town", "color":"#3A64A3", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":52.0553,"lon":1.1449,"region":"Suffolk (East Anglia)", "outside":["Norwich City", "Colchester United", "Southend United", "Cambridge United"]},
     {"id":"LEE", "name":"Leeds", "full":"Leeds United", "color":"#FFCD00", "ring":"#1D428A", "ink":"#1D428A", "lat":53.7778,"lon":-1.5722,"region":"Yorkshire", "outside":["Sheffield Wednesday", "Sheffield United", "Bradford City", "Millwall", "Huddersfield Town", "Cardiff City", "Middlesbrough"]},
-    {"id":"LIV", "name":"Liverpool", "full":"Liverpool", "color":"#C8102E", "ring":"#F6EB61", "ink":"#FFFFFF", "lat":53.4308,"lon":-2.9608,"region":"Merseyside", "outside":[]},
+    {"id":"LIV", "name":"Liverpool", "full":"Liverpool", "color":"#C8102E", "ring":"#F6EB61", "ink":"#FFFFFF", aka:["Liverpool FC","LFC"], "lat":53.4308,"lon":-2.9608,"region":"Merseyside", "outside":[]},
     {"id":"MCI", "name":"Man City", "full":"Manchester City", "color":"#6CABDD", "ring":"#FFFFFF", "ink":"#1C2C5B", "lat":53.4831,"lon":-2.2004,"region":"Greater Manchester", "outside":[]},
-    {"id":"MUN", "name":"Man Utd", "full":"Manchester United", "color":"#DA291C", "ring":"#111111", "ink":"#FFFFFF", "lat":53.4631,"lon":-2.2913,"region":"Greater Manchester", "outside":[]},
-    {"id":"NEW", "name":"Newcastle", "full":"Newcastle United", "color":"#241F20", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":54.9755,"lon":-1.6217,"region":"Tyne and Wear (north east)", "outside":["Middlesbrough"]},
+    {"id":"MUN", "name":"Man Utd", "full":"Manchester United", "color":"#DA291C", "ring":"#111111", "ink":"#FFFFFF", aka:["Man United","MUFC"], "lat":53.4631,"lon":-2.2913,"region":"Greater Manchester", "outside":[]},
+    {"id":"NEW", "name":"Newcastle", "full":"Newcastle United", "color":"#241F20", "ring":"#FFFFFF", "ink":"#FFFFFF", pattern:"stripes", aka:["Magpies"], "lat":54.9755,"lon":-1.6217,"region":"Tyne and Wear (north east)", "outside":["Middlesbrough"]},
     {"id":"NFO", "name":"Nottm Forest", "full":"Nottingham Forest", "color":"#DD0000", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":52.94,"lon":-1.1327,"region":"East Midlands", "outside":["Derby County", "Leicester City", "Notts County"]},
-    {"id":"SUN", "name":"Sunderland", "full":"Sunderland", "color":"#EB172B", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":54.9146,"lon":-1.3884,"region":"Tyne and Wear (north east)", "outside":["Middlesbrough", "Hartlepool United", "Carlisle United"]},
+    {"id":"SUN", "name":"Sunderland", "full":"Sunderland", "color":"#EB172B", "ring":"#FFFFFF", "ink":"#FFFFFF", pattern:"stripes", aka:["Sunderland AFC"], "lat":54.9146,"lon":-1.3884,"region":"Tyne and Wear (north east)", "outside":["Middlesbrough", "Hartlepool United", "Carlisle United"]},
     {"id":"TOT", "name":"Spurs", "full":"Tottenham Hotspur", "color":"#132257", "ring":"#FFFFFF", "ink":"#FFFFFF", "lat":51.6043,"lon":-0.0665,"region":"North London", "outside":["West Ham United"]}
   ],
   links: [
@@ -424,24 +435,24 @@ module.exports = {
     'Only the 20 clubs in the 2026–27 La Liga are shown. Mallorca, Girona and Real Oviedo were relegated in 2025–26, so the Asturian derby and the Catalan derby against Girona are missing. Pick a club to see who it dislikes outside the league.'
   ],
   nodes: [
-    { id:'ATH', name:'Athletic',     full:'Athletic Club',        color:'#EE2523', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.2641, lon:-2.9494, region:'Basque Country (Bilbao)',        outside:['Eibar'] },
-    { id:'ATM', name:'Atlético',     full:'Atlético de Madrid',   color:'#CB3524', ring:'#FFFFFF', ink:'#FFFFFF', lat:40.4362, lon:-3.5995, region:'Community of Madrid',              outside:[] },
+    { id:'ATH', name:'Athletic',     full:'Athletic Club',        color:'#EE2523', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Athletic Bilbao'], lat:43.2641, lon:-2.9494, region:'Basque Country (Bilbao)',        outside:['Eibar'] },
+    { id:'ATM', name:'Atlético',     full:'Atlético de Madrid',   color:'#CB3524', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Atletico Madrid'], lat:40.4362, lon:-3.5995, region:'Community of Madrid',              outside:[] },
     { id:'OSA', name:'Osasuna',      full:'CA Osasuna',           color:'#D91A2A', ring:'#0A346F', ink:'#FFFFFF', lat:42.7963, lon:-1.6370, region:'Navarre (Pamplona)',               outside:['Real Zaragoza','Eibar'] },
     { id:'CEL', name:'Celta Vigo',   full:'RC Celta de Vigo',     color:'#8AC3EE', ring:'#FFFFFF', ink:'#0B1E3A', lat:42.2118, lon:-8.7401, region:'Galicia (Vigo)',                   outside:['Pontevedra'] },
     { id:'ALA', name:'Alavés',       full:'Deportivo Alavés',     color:'#0057A8', ring:'#FFFFFF', ink:'#FFFFFF', lat:42.8371, lon:-2.6882, region:'Basque Country (Vitoria-Gasteiz)', outside:['Eibar'] },
     { id:'ELC', name:'Elche',        full:'Elche CF',             color:'#FFFFFF', ring:'#007A3D', ink:'#006B32', lat:38.2669, lon:-0.6983, region:'Valencian Community (Elche)',      outside:['Real Murcia','Hércules'] },
-    { id:'BAR', name:'Barcelona',    full:'FC Barcelona',         color:'#A50044', ring:'#004D98', ink:'#FFFFFF', lat:41.3809, lon:2.1228,  region:'Catalonia (Barcelona)',           outside:['Girona'] },
+    { id:'BAR', name:'Barcelona',    full:'FC Barcelona',         color:'#A50044', ring:'#004D98', ink:'#FFFFFF', pattern:'stripes', aka:['Barça','Barca','Blaugrana'], lat:41.3809, lon:2.1228,  region:'Catalonia (Barcelona)',           outside:['Girona'] },
     { id:'GET', name:'Getafe',       full:'Getafe CF',            color:'#005999', ring:'#FFFFFF', ink:'#FFFFFF', lat:40.3258, lon:-3.7147, region:'Community of Madrid (Getafe)',    outside:['Leganés'] },
-    { id:'LEV', name:'Levante',      full:'Levante UD',           color:'#004D98', ring:'#A50044', ink:'#FFFFFF', lat:39.4947, lon:-0.3637, region:'Valencian Community (Valencia)',   outside:[] },
-    { id:'MAL', name:'Málaga',       full:'Málaga CF',            color:'#009EE2', ring:'#FFFFFF', ink:'#FFFFFF', lat:36.7349, lon:-4.4242, region:'Andalusia (Málaga)',              outside:['Granada','Cádiz','Córdoba'] },
-    { id:'RAC', name:'Racing',       full:'Racing de Santander',  color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.4764, lon:-3.7930, region:'Cantabria (Santander)',           outside:['Sporting Gijón','Real Oviedo','Gimnástica de Torrelavega'] },
-    { id:'RAY', name:'Rayo',         full:'Rayo Vallecano',       color:'#FFFFFF', ring:'#E53027', ink:'#C8102E', lat:40.3919, lon:-3.6586, region:'Community of Madrid (Vallecas)',   outside:['Leganés'] },
-    { id:'DEP', name:'Deportivo',    full:'Deportivo La Coruña',  color:'#0055A4', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.3687, lon:-8.4175, region:'Galicia (A Coruña)',               outside:[] },
-    { id:'ESP', name:'Espanyol',     full:'RCD Espanyol',         color:'#007FC8', ring:'#FFFFFF', ink:'#FFFFFF', lat:41.3475, lon:2.0757,  region:'Catalonia (Cornellà de Llobregat)', outside:['Girona','Gimnàstic de Tarragona'] },
-    { id:'BET', name:'Real Betis',   full:'Real Betis',           color:'#0BB363', ring:'#FFFFFF', ink:'#FFFFFF', lat:37.3564, lon:-5.9814, region:'Andalusia (Seville)',             outside:['Cádiz','Córdoba'] },
-    { id:'RMA', name:'Real Madrid',  full:'Real Madrid',          color:'#FFFFFF', ring:'#00529F', ink:'#0B1E3A', lat:40.4531, lon:-3.6883, region:'Community of Madrid',              outside:[] },
-    { id:'RSO', name:'Real Sociedad',full:'Real Sociedad',        color:'#0067B1', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.3013, lon:-1.9736, region:'Basque Country (San Sebastián)',  outside:['Eibar'] },
-    { id:'SEV', name:'Sevilla',      full:'Sevilla FC',           color:'#FFFFFF', ring:'#D4001F', ink:'#B0001A', lat:37.3841, lon:-5.9705, region:'Andalusia (Seville)',             outside:[] },
+    { id:'LEV', name:'Levante',      full:'Levante UD',           color:'#004D98', ring:'#A50044', ink:'#FFFFFF', pattern:'stripes', lat:39.4947, lon:-0.3637, region:'Valencian Community (Valencia)',   outside:[] },
+    { id:'MAL', name:'Málaga',       full:'Málaga CF',            color:'#009EE2', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:36.7349, lon:-4.4242, region:'Andalusia (Málaga)',              outside:['Granada','Cádiz','Córdoba'] },
+    { id:'RAC', name:'Racing',       full:'Racing de Santander',  color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', aka:['Racing Santander'], lat:43.4764, lon:-3.7930, region:'Cantabria (Santander)',           outside:['Sporting Gijón','Real Oviedo','Gimnástica de Torrelavega'] },
+    { id:'RAY', name:'Rayo',         full:'Rayo Vallecano',       color:'#FFFFFF', ring:'#E53027', ink:'#C8102E', pattern:'sash', lat:40.3919, lon:-3.6586, region:'Community of Madrid (Vallecas)',   outside:['Leganés'] },
+    { id:'DEP', name:'Deportivo',    full:'Deportivo La Coruña',  color:'#0055A4', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Deportivo Coruña'], lat:43.3687, lon:-8.4175, region:'Galicia (A Coruña)',               outside:[] },
+    { id:'ESP', name:'Espanyol',     full:'RCD Espanyol',         color:'#007FC8', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Español'], lat:41.3475, lon:2.0757,  region:'Catalonia (Cornellà de Llobregat)', outside:['Girona','Gimnàstic de Tarragona'] },
+    { id:'BET', name:'Real Betis',   full:'Real Betis',           color:'#0BB363', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:37.3564, lon:-5.9814, region:'Andalusia (Seville)',             outside:['Cádiz','Córdoba'] },
+    { id:'RMA', name:'Real Madrid',  full:'Real Madrid',          color:'#FFFFFF', ring:'#00529F', ink:'#0B1E3A', aka:['Real Madrid CF'], lat:40.4531, lon:-3.6883, region:'Community of Madrid',              outside:[] },
+    { id:'RSO', name:'Real Sociedad',full:'Real Sociedad',        color:'#0067B1', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:43.3013, lon:-1.9736, region:'Basque Country (San Sebastián)',  outside:['Eibar'] },
+    { id:'SEV', name:'Sevilla',      full:'Sevilla FC',           color:'#FFFFFF', ring:'#D4001F', ink:'#B0001A', aka:['Seville'], lat:37.3841, lon:-5.9705, region:'Andalusia (Seville)',             outside:[] },
     { id:'VAL', name:'Valencia',     full:'Valencia CF',          color:'#FFFFFF', ring:'#FF6B00', ink:'#111111', lat:39.4747, lon:-0.3583, region:'Valencian Community (Valencia)',   outside:[] },
     { id:'VIL', name:'Villarreal',   full:'Villarreal CF',        color:'#FFE667', ring:'#005187', ink:'#0B2A4A', lat:39.9441, lon:-0.1033, region:'Valencian Community (Villarreal)', outside:[] }
   ],
@@ -508,20 +519,20 @@ module.exports = {
     'Only the 18 clubs in the 2026–27 Ligue 1 are shown. Metz and Nantes were relegated in 2025–26, so the Derby de la Lorraine and the Breton derby against Nantes are missing; Saint-Étienne, Bordeaux and Montpellier are also outside the top flight. Pick a club to see who it dislikes outside the league.'
   ],
   nodes: [
-    { id:'ANG', name:'Angers',      full:'Angers SCO',             color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:47.4600, lon:-0.5310, region:'Pays de la Loire (Angers)',       outside:['Nantes','Laval','Tours'] },
+    { id:'ANG', name:'Angers',      full:'Angers SCO',             color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:47.4600, lon:-0.5310, region:'Pays de la Loire (Angers)',       outside:['Nantes','Laval','Tours'] },
     { id:'AUX', name:'Auxerre',     full:'AJ Auxerre',             color:'#FFFFFF', ring:'#005CA9', ink:'#005CA9', lat:47.7856, lon:3.5883,  region:'Burgundy (Auxerre)',              outside:['Dijon','Nancy'] },
     { id:'BRE', name:'Brest',       full:'Stade Brestois 29',      color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.4029, lon:-4.4617, region:'Brittany (Brest)',                outside:['Guingamp','Nantes'] },
-    { id:'HAC', name:'Le Havre',    full:'Le Havre AC',            color:'#0B1F4D', ring:'#7EC8E3', ink:'#FFFFFF', lat:49.4989, lon:0.1697,  region:'Normandy (Le Havre)',            outside:['Caen','Rouen'] },
+    { id:'HAC', name:'Le Havre',    full:'Le Havre AC',            color:'#0B1F4D', ring:'#7EC8E3', ink:'#FFFFFF', pattern:'halves', lat:49.4989, lon:0.1697,  region:'Normandy (Le Havre)',            outside:['Caen','Rouen'] },
     { id:'LMA', name:'Le Mans',     full:'Le Mans FC',             color:'#E30613', ring:'#FFD100', ink:'#FFFFFF', lat:47.9556, lon:0.2075,  region:'Pays de la Loire (Le Mans)',     outside:['Laval','Tours'] },
-    { id:'RCL', name:'Lens',        full:'RC Lens',                color:'#EC1C24', ring:'#FFF200', ink:'#FFFFFF', lat:50.4327, lon:2.8148,  region:'Hauts-de-France (Lens)',         outside:['Arras','Valenciennes'] },
+    { id:'RCL', name:'Lens',        full:'RC Lens',                color:'#EC1C24', ring:'#FFF200', ink:'#FFFFFF', pattern:'stripes', lat:50.4327, lon:2.8148,  region:'Hauts-de-France (Lens)',         outside:['Arras','Valenciennes'] },
     { id:'LIL', name:'Lille',       full:'LOSC Lille',             color:'#E01E13', ring:'#1D2342', ink:'#FFFFFF', lat:50.6120, lon:3.1304,  region:'Hauts-de-France (Lille)',        outside:['Valenciennes','Amiens'] },
     { id:'FCL', name:'Lorient',     full:'FC Lorient',             color:'#F36F21', ring:'#111111', ink:'#FFFFFF', lat:47.7489, lon:-3.3692, region:'Brittany (Lorient)',              outside:['Guingamp','Nantes'] },
     { id:'OL',  name:'Lyon',        full:'Olympique Lyonnais',     color:'#FFFFFF', ring:'#1B3E88', ink:'#1B3E88', lat:45.7653, lon:4.9822,  region:'Auvergne-Rhône-Alpes (Lyon)',   outside:['Saint-Étienne','Grenoble'] },
-    { id:'OM',  name:'Marseille',   full:'Olympique de Marseille', color:'#FFFFFF', ring:'#2FAEE0', ink:'#0B2A4A', lat:43.2699, lon:5.3959,  region:'Provence (Marseille)',           outside:['Saint-Étienne','Bordeaux'] },
-    { id:'ASM', name:'Monaco',      full:'AS Monaco',              color:'#E51B24', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.7276, lon:7.4155,  region:'Monaco (Côte d’Azur)',           outside:[] },
-    { id:'NIC', name:'Nice',        full:'OGC Nice',               color:'#D4001A', ring:'#111111', ink:'#FFFFFF', lat:43.7046, lon:7.1927,  region:'Côte d’Azur (Nice)',             outside:[] },
+    { id:'OM',  name:'Marseille',   full:'Olympique de Marseille', color:'#FFFFFF', ring:'#2FAEE0', ink:'#0B2A4A', aka:['Olympique Marseille'], lat:43.2699, lon:5.3959,  region:'Provence (Marseille)',           outside:['Saint-Étienne','Bordeaux'] },
+    { id:'ASM', name:'Monaco',      full:'AS Monaco',              color:'#E51B24', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'sash', lat:43.7276, lon:7.4155,  region:'Monaco (Côte d’Azur)',           outside:[] },
+    { id:'NIC', name:'Nice',        full:'OGC Nice',               color:'#D4001A', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', lat:43.7046, lon:7.1927,  region:'Côte d’Azur (Nice)',             outside:[] },
     { id:'PFC', name:'Paris FC',    full:'Paris FC',               color:'#0B2A5B', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.8430, lon:2.2527,  region:'Île-de-France (Paris)',          outside:['Red Star','Créteil'] },
-    { id:'PSG', name:'Paris SG',    full:'Paris Saint-Germain',    color:'#004170', ring:'#DA291C', ink:'#FFFFFF', lat:48.8414, lon:2.2530,  region:'Île-de-France (Paris)',          outside:[] },
+    { id:'PSG', name:'Paris SG',    full:'Paris Saint-Germain',    color:'#004170', ring:'#DA291C', ink:'#FFFFFF', pattern:'band', lat:48.8414, lon:2.2530,  region:'Île-de-France (Paris)',          outside:[] },
     { id:'REN', name:'Rennes',      full:'Stade Rennais',          color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:48.1073, lon:-1.7127, region:'Brittany (Rennes)',              outside:['Nantes','Guingamp'] },
     { id:'STR', name:'Strasbourg',  full:'RC Strasbourg Alsace',   color:'#0072CE', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.5601, lon:7.7551,  region:'Grand Est (Strasbourg)',         outside:['Metz','Nancy','Mulhouse'] },
     { id:'TFC', name:'Toulouse',    full:'Toulouse FC',            color:'#6C3B9E', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.5833, lon:1.4342,  region:'Occitanie (Toulouse)',           outside:['Bordeaux','Montpellier','Nîmes','Saint-Étienne'] },
@@ -569,20 +580,20 @@ module.exports = {
     'Only the 18 clubs in the 2026–27 Bundesliga are shown. Wolfsburg, Heidenheim and St. Pauli were relegated in 2025–26, so the Hamburg derby is missing; Hertha BSC, Kaiserslautern, Nürnberg, Fortuna Düsseldorf and 1860 Munich are also outside the top flight. Pick a club to see who it dislikes outside the league.'
   ],
   nodes: [
-    { id:'BAY', name:'Bayern',       full:'FC Bayern München',          color:'#DC052D', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.2188, lon:11.6247, region:'Bavaria (Munich)',                     outside:['1860 Munich','1. FC Nürnberg'] },
-    { id:'BVB', name:'Dortmund',     full:'Borussia Dortmund',          color:'#FDE100', ring:'#111111', ink:'#111111', lat:51.4926, lon:7.4519,  region:'North Rhine-Westphalia (Ruhr)',      outside:['Bochum','Duisburg'] },
-    { id:'RBL', name:'RB Leipzig',   full:'RB Leipzig',                 color:'#FFFFFF', ring:'#DD0741', ink:'#DD0741', lat:51.3459, lon:12.3483, region:'Saxony (Leipzig)',                     outside:['Dynamo Dresden','Lokomotive Leipzig'] },
+    { id:'BAY', name:'Bayern',       full:'FC Bayern München',          color:'#DC052D', ring:'#FFFFFF', ink:'#FFFFFF', club:'bayern-munich', aka:['Bayern Munich','FC Bayern Munich'], lat:48.2188, lon:11.6247, region:'Bavaria (Munich)',                     outside:['1860 Munich','1. FC Nürnberg'] },
+    { id:'BVB', name:'Dortmund',     full:'Borussia Dortmund',          color:'#FDE100', ring:'#111111', ink:'#111111', aka:['BVB 09'], lat:51.4926, lon:7.4519,  region:'North Rhine-Westphalia (Ruhr)',      outside:['Bochum','Duisburg'] },
+    { id:'RBL', name:'RB Leipzig',   full:'RB Leipzig',                 color:'#FFFFFF', ring:'#DD0741', ink:'#DD0741', aka:['Red Bull Leipzig'], lat:51.3459, lon:12.3483, region:'Saxony (Leipzig)',                     outside:['Dynamo Dresden','Lokomotive Leipzig'] },
     { id:'VFB', name:'Stuttgart',    full:'VfB Stuttgart',              color:'#FFFFFF', ring:'#E32219', ink:'#E32219', lat:48.7923, lon:9.2321,  region:'Baden-Württemberg (Stuttgart)',       outside:['Karlsruher SC','Stuttgarter Kickers'] },
-    { id:'TSG', name:'Hoffenheim',   full:'TSG 1899 Hoffenheim',        color:'#1C63B7', ring:'#FFFFFF', ink:'#FFFFFF', lat:49.2385, lon:8.8875,  region:'Baden-Württemberg (Sinsheim)',        outside:['Karlsruher SC','1. FC Kaiserslautern'] },
-    { id:'B04', name:'Leverkusen',   full:'Bayer 04 Leverkusen',        color:'#E32221', ring:'#111111', ink:'#FFFFFF', lat:51.0382, lon:7.0022,  region:'North Rhine-Westphalia (Rhineland)',  outside:['Fortuna Düsseldorf'] },
+    { id:'TSG', name:'Hoffenheim',   full:'TSG 1899 Hoffenheim',        color:'#1C63B7', ring:'#FFFFFF', ink:'#FFFFFF', aka:['TSG Hoffenheim'], lat:49.2385, lon:8.8875,  region:'Baden-Württemberg (Sinsheim)',        outside:['Karlsruher SC','1. FC Kaiserslautern'] },
+    { id:'B04', name:'Leverkusen',   full:'Bayer 04 Leverkusen',        color:'#E32221', ring:'#111111', ink:'#FFFFFF', aka:['Bayer Leverkusen'], lat:51.0382, lon:7.0022,  region:'North Rhine-Westphalia (Rhineland)',  outside:['Fortuna Düsseldorf'] },
     { id:'SCF', name:'Freiburg',     full:'SC Freiburg',                color:'#D4001A', ring:'#111111', ink:'#FFFFFF', lat:48.0211, lon:7.8298,  region:'Baden-Württemberg (Freiburg)',        outside:['Karlsruher SC'] },
     { id:'SGE', name:'Frankfurt',    full:'Eintracht Frankfurt',        color:'#E1000F', ring:'#111111', ink:'#FFFFFF', lat:50.0686, lon:8.6455,  region:'Hesse (Frankfurt)',                   outside:['Kickers Offenbach','1. FC Kaiserslautern'] },
     { id:'FCA', name:'Augsburg',     full:'FC Augsburg',                color:'#FFFFFF', ring:'#BA3733', ink:'#BA3733', lat:48.3231, lon:10.8861, region:'Bavaria (Augsburg)',                   outside:['1860 Munich'] },
     { id:'M05', name:'Mainz 05',     full:'1. FSV Mainz 05',            color:'#C3141E', ring:'#FFFFFF', ink:'#FFFFFF', lat:49.9839, lon:8.2243,  region:'Rhineland-Palatinate (Mainz)',        outside:['1. FC Kaiserslautern'] },
     { id:'FCU', name:'Union Berlin', full:'1. FC Union Berlin',         color:'#D4001A', ring:'#F5D000', ink:'#FFFFFF', lat:52.4571, lon:13.5680, region:'Berlin',                              outside:['Hertha BSC','Dynamo Dresden','Hansa Rostock'] },
-    { id:'BMG', name:'Gladbach',     full:'Borussia Mönchengladbach',   color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:51.1745, lon:6.3855,  region:'North Rhine-Westphalia (Rhineland)',  outside:['Fortuna Düsseldorf'] },
+    { id:'BMG', name:'Gladbach',     full:'Borussia Mönchengladbach',   color:'#FFFFFF', ring:'#111111', ink:'#111111', aka:['Borussia M\'gladbach'], lat:51.1745, lon:6.3855,  region:'North Rhine-Westphalia (Rhineland)',  outside:['Fortuna Düsseldorf'] },
     { id:'HSV', name:'Hamburger SV', full:'Hamburger SV',               color:'#0A3F86', ring:'#FFFFFF', ink:'#FFFFFF', lat:53.5871, lon:9.8986,  region:'Hamburg',                             outside:['FC St. Pauli'] },
-    { id:'KOE', name:'Köln',         full:'1. FC Köln',                 color:'#FFFFFF', ring:'#ED1C24', ink:'#ED1C24', lat:50.9335, lon:6.8751,  region:'North Rhine-Westphalia (Cologne)',    outside:['Fortuna Düsseldorf'] },
+    { id:'KOE', name:'Köln',         full:'1. FC Köln',                 color:'#FFFFFF', ring:'#ED1C24', ink:'#ED1C24', aka:['Cologne'], lat:50.9335, lon:6.8751,  region:'North Rhine-Westphalia (Cologne)',    outside:['Fortuna Düsseldorf'] },
     { id:'SVW', name:'Werder',       full:'SV Werder Bremen',           color:'#1D9053', ring:'#FFFFFF', ink:'#FFFFFF', lat:53.0664, lon:8.8376,  region:'Bremen',                              outside:[] },
     { id:'S04', name:'Schalke 04',   full:'FC Schalke 04',              color:'#004D9D', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.5546, lon:7.0676,  region:'North Rhine-Westphalia (Ruhr)',      outside:['Bochum','Rot-Weiss Essen'] },
     { id:'SVE', name:'Elversberg',   full:'SV Elversberg',              color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:49.3189, lon:7.1219,  region:'Saarland (Spiesen-Elversberg)',       outside:['1. FC Saarbrücken','1. FC Kaiserslautern'] },
@@ -635,26 +646,26 @@ module.exports = {
     'Only the 20 clubs in the 2026–27 Serie A are shown. Cremonese, Hellas Verona and Pisa were relegated in 2025–26, and Sampdoria, Palermo, Bari, Salernitana and Padova are outside the top flight, so the Derby della Lanterna and several southern derbies are missing. Pick a club to see who it dislikes outside the league.'
   ],
   nodes: [
-    { id:'ATA', name:'Atalanta',   full:'Atalanta BC',          color:'#1E71B8', ring:'#111111', ink:'#FFFFFF', lat:45.7089, lon:9.6808,  region:'Lombardy (Bergamo)',               outside:['Brescia'] },
-    { id:'BOL', name:'Bologna',    full:'Bologna FC',           color:'#1A2F48', ring:'#A21C26', ink:'#FFFFFF', lat:44.4923, lon:11.3096, region:'Emilia-Romagna (Bologna)',         outside:['Modena','SPAL'] },
+    { id:'ATA', name:'Atalanta',   full:'Atalanta BC',          color:'#1E71B8', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', aka:['Atalanta Bergamo'], lat:45.7089, lon:9.6808,  region:'Lombardy (Bergamo)',               outside:['Brescia'] },
+    { id:'BOL', name:'Bologna',    full:'Bologna FC',           color:'#1A2F48', ring:'#A21C26', ink:'#FFFFFF', pattern:'stripes', lat:44.4923, lon:11.3096, region:'Emilia-Romagna (Bologna)',         outside:['Modena','SPAL'] },
     { id:'CAG', name:'Cagliari',   full:'Cagliari Calcio',      color:'#A50021', ring:'#0B1F4D', ink:'#FFFFFF', lat:39.2000, lon:9.1372,  region:'Sardinia (Cagliari)',              outside:['Palermo'] },
     { id:'COM', name:'Como',       full:'Como 1907',            color:'#0054A6', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.8131, lon:9.0761,  region:'Lombardy (Como)',                  outside:['Lecco','Varese'] },
-    { id:'FIO', name:'Fiorentina', full:'ACF Fiorentina',       color:'#482E92', ring:'#FFFFFF', ink:'#FFFFFF', lat:43.7808, lon:11.2822, region:'Tuscany (Florence)',               outside:['Siena','Empoli','Pisa'] },
+    { id:'FIO', name:'Fiorentina', full:'ACF Fiorentina',       color:'#482E92', ring:'#FFFFFF', ink:'#FFFFFF', aka:['AC Fiorentina'], lat:43.7808, lon:11.2822, region:'Tuscany (Florence)',               outside:['Siena','Empoli','Pisa'] },
     { id:'FRO', name:'Frosinone',  full:'Frosinone Calcio',     color:'#FFD100', ring:'#0054A6', ink:'#0B2A4A', lat:41.6341, lon:13.3218, region:'Lazio (Frosinone)',                outside:['Benevento','Latina'] },
     { id:'GEN', name:'Genoa',      full:'Genoa CFC',            color:'#A6192E', ring:'#0B1F4D', ink:'#FFFFFF', lat:44.4164, lon:8.9526,  region:'Liguria (Genoa)',                  outside:['Sampdoria'] },
-    { id:'INT', name:'Inter',      full:'Inter Milan',          color:'#010E80', ring:'#111111', ink:'#FFFFFF', lat:45.4781, lon:9.1240,  region:'Lombardy (Milan)',                 outside:[] },
-    { id:'JUV', name:'Juventus',   full:'Juventus',             color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:45.1096, lon:7.6413,  region:'Piedmont (Turin)',                 outside:[] },
+    { id:'INT', name:'Inter',      full:'Inter Milan',          color:'#010E80', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', aka:['Internazionale','FC Internazionale Milano','FC Internazionale','Inter Milano'], lat:45.4781, lon:9.1240,  region:'Lombardy (Milan)',                 outside:[] },
+    { id:'JUV', name:'Juventus',   full:'Juventus',             color:'#FFFFFF', ring:'#111111', ink:'#111111', pattern:'stripes', aka:['Juventus FC'], lat:45.1096, lon:7.6413,  region:'Piedmont (Turin)',                 outside:[] },
     { id:'LAZ', name:'Lazio',      full:'SS Lazio',             color:'#87D8F7', ring:'#FFFFFF', ink:'#0B2A4A', lat:41.9341, lon:12.4547, region:'Lazio (Rome)',                     outside:[] },
-    { id:'LEC', name:'Lecce',      full:'US Lecce',             color:'#FFD400', ring:'#D4001A', ink:'#0B2A4A', lat:40.3652, lon:18.2079, region:'Apulia (Lecce)',                   outside:['Bari','Salernitana','Foggia'] },
-    { id:'MIL', name:'Milan',      full:'AC Milan',             color:'#FB090B', ring:'#111111', ink:'#FFFFFF', lat:45.4781, lon:9.1240,  region:'Lombardy (Milan)',                 outside:[] },
+    { id:'LEC', name:'Lecce',      full:'US Lecce',             color:'#FFD400', ring:'#D4001A', ink:'#0B2A4A', pattern:'stripes', lat:40.3652, lon:18.2079, region:'Apulia (Lecce)',                   outside:['Bari','Salernitana','Foggia'] },
+    { id:'MIL', name:'Milan',      full:'AC Milan',             color:'#FB090B', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', lat:45.4781, lon:9.1240,  region:'Lombardy (Milan)',                 outside:[] },
     { id:'MON', name:'Monza',      full:'AC Monza',             color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.5831, lon:9.3081,  region:'Lombardy (Monza)',                 outside:['Lecco'] },
     { id:'NAP', name:'Napoli',     full:'SSC Napoli',           color:'#12A0D7', ring:'#FFFFFF', ink:'#0B2A4A', lat:40.8280, lon:14.1930, region:'Campania (Naples)',                outside:['Salernitana','Avellino'] },
     { id:'PAR', name:'Parma',      full:'Parma Calcio',         color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:44.7949, lon:10.3385, region:'Emilia-Romagna (Parma)',           outside:['Modena','Reggiana'] },
     { id:'ROM', name:'Roma',       full:'AS Roma',              color:'#8E1F2F', ring:'#F0BC42', ink:'#FFFFFF', lat:41.9341, lon:12.4547, region:'Lazio (Rome)',                     outside:[] },
-    { id:'SAS', name:'Sassuolo',   full:'US Sassuolo',          color:'#00A650', ring:'#111111', ink:'#FFFFFF', lat:44.7145, lon:10.6491, region:'Emilia-Romagna (Reggio Emilia)',   outside:['Modena','Reggiana'] },
+    { id:'SAS', name:'Sassuolo',   full:'US Sassuolo',          color:'#00A650', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', lat:44.7145, lon:10.6491, region:'Emilia-Romagna (Reggio Emilia)',   outside:['Modena','Reggiana'] },
     { id:'TOR', name:'Torino',     full:'Torino FC',            color:'#8A1E03', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.0416, lon:7.6503,  region:'Piedmont (Turin)',                 outside:[] },
-    { id:'UDI', name:'Udinese',    full:'Udinese Calcio',       color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:46.0815, lon:13.2001, region:'Friuli-Venezia Giulia (Udine)',     outside:['Triestina'] },
-    { id:'VEN', name:'Venezia',    full:'Venezia FC',           color:'#111111', ring:'#F36F21', ink:'#FFFFFF', lat:45.4370, lon:12.3637, region:'Veneto (Venice)',                  outside:['Padova','Hellas Verona','Treviso'] }
+    { id:'UDI', name:'Udinese',    full:'Udinese Calcio',       color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:46.0815, lon:13.2001, region:'Friuli-Venezia Giulia (Udine)',     outside:['Triestina'] },
+    { id:'VEN', name:'Venezia',    full:'Venezia FC',           color:'#111111', ring:'#F36F21', ink:'#FFFFFF', pattern:'stripes', aka:['Venice'], lat:45.4370, lon:12.3637, region:'Veneto (Venice)',                  outside:['Padova','Hellas Verona','Treviso'] }
   ],
   links: [
     { a:'INT', b:'MIL', w:10, type:'derby',    name:'Derby della Madonnina', note:'The Milan derby, named after the Madonnina statue atop the Duomo. The two clubs share the San Siro and have won ten European Cups between them.' },
@@ -705,35 +716,35 @@ module.exports = {
     'Only the 30 clubs in the 2026 Liga Profesional are shown. The clásico santafesino (Colón v Unión), the derby against San Martín de Tucumán and the Mar del Plata derby are missing because those rivals are outside the top flight, and many clubs have no traditional rival in the league at all.'
   ],
   nodes: [
-    { id:'ALD',  name:'Aldosivi',        full:'CA Aldosivi',                 color:'#FFFFFF', ring:'#007A3D', ink:'#006B32', lat:-38.0179, lon:-57.5825, region:'Buenos Aires (Mar del Plata)',     outside:['Alvarado'] },
-    { id:'AAAJ', name:'Argentinos Jrs',  full:'Argentinos Juniors',         color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6061, lon:-58.4726, region:'Buenos Aires (La Paternal)',      outside:['Ferro Carril Oeste','Nueva Chicago'] },
-    { id:'ATU',  name:'Atl. Tucumán',    full:'Atlético Tucumán',           color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-26.8127, lon:-65.1998, region:'Tucumán (San Miguel de Tucumán)', outside:['San Martín de Tucumán'] },
-    { id:'BAN',  name:'Banfield',        full:'CA Banfield',                color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.7506, lon:-58.3925, region:'Buenos Aires (Banfield)',          outside:['Temperley','Talleres de Remedios de Escalada'] },
+    { id:'ALD',  name:'Aldosivi',        full:'CA Aldosivi',                 color:'#FFFFFF', ring:'#007A3D', ink:'#006B32', pattern:'stripes', lat:-38.0179, lon:-57.5825, region:'Buenos Aires (Mar del Plata)',     outside:['Alvarado'] },
+    { id:'AAAJ', name:'Argentinos Jrs',  full:'Argentinos Juniors',         color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'sash', lat:-34.6061, lon:-58.4726, region:'Buenos Aires (La Paternal)',      outside:['Ferro Carril Oeste','Nueva Chicago'] },
+    { id:'ATU',  name:'Atl. Tucumán',    full:'Atlético Tucumán',           color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', pattern:'stripes', aka:['Atl Tucuman'], lat:-26.8127, lon:-65.1998, region:'Tucumán (San Miguel de Tucumán)', outside:['San Martín de Tucumán'] },
+    { id:'BAN',  name:'Banfield',        full:'CA Banfield',                color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:-34.7506, lon:-58.3925, region:'Buenos Aires (Banfield)',          outside:['Temperley','Talleres de Remedios de Escalada'] },
     { id:'BAR',  name:'Barracas',        full:'Barracas Central',           color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6475, lon:-58.3797, region:'Buenos Aires (Barracas)',          outside:['Atlanta'] },
     { id:'BEL',  name:'Belgrano',        full:'CA Belgrano',                color:'#75AADB', ring:'#111111', ink:'#0B2A4A', lat:-31.4032, lon:-64.2068, region:'Córdoba (Alberdi)',               outside:['Racing de Córdoba'] },
-    { id:'BOC',  name:'Boca Juniors',    full:'CA Boca Juniors',            color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', lat:-34.6356, lon:-58.3648, region:'Buenos Aires (La Boca)',           outside:[] },
-    { id:'CCO',  name:'Central Córdoba', full:'Central Córdoba (SdE)',      color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-27.7681, lon:-64.2754, region:'Santiago del Estero',              outside:['Mitre','Güemes'] },
+    { id:'BOC',  name:'Boca Juniors',    full:'CA Boca Juniors',            color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', pattern:'belt', lat:-34.6356, lon:-58.3648, region:'Buenos Aires (La Boca)',           outside:[] },
+    { id:'CCO',  name:'Central Córdoba', full:'Central Córdoba (SdE)',      color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', aka:['Central Cordoba SdE'], lat:-27.7681, lon:-64.2754, region:'Santiago del Estero',              outside:['Mitre','Güemes'] },
     { id:'DYJ',  name:'Defensa y Just.', full:'Defensa y Justicia',         color:'#FFD100', ring:'#00843D', ink:'#0B2A4A', lat:-34.8211, lon:-58.2864, region:'Buenos Aires (Florencio Varela)', outside:['Arsenal de Sarandí'] },
     { id:'RIE',  name:'Riestra',         full:'Deportivo Riestra',          color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6511, lon:-58.3742, region:'Buenos Aires (Pompeya)',           outside:['Nueva Chicago'] },
-    { id:'EDLP', name:'Estudiantes',     full:'Estudiantes de La Plata',    color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.9022, lon:-57.9387, region:'Buenos Aires (La Plata)',          outside:[] },
+    { id:'EDLP', name:'Estudiantes',     full:'Estudiantes de La Plata',    color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Estudiantes LP'], lat:-34.9022, lon:-57.9387, region:'Buenos Aires (La Plata)',          outside:[] },
     { id:'EDRC', name:'Estudiantes RC',  full:'Estudiantes de Río Cuarto',  color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-33.1236, lon:-64.3493, region:'Córdoba (Río Cuarto)',            outside:['Gimnasia de Mendoza'] },
-    { id:'GIM',  name:'Gimnasia LP',     full:'Gimnasia y Esgrima La Plata',color:'#FFFFFF', ring:'#0B1F4D', ink:'#0B1F4D', lat:-34.9111, lon:-57.9317, region:'Buenos Aires (La Plata)',          outside:[] },
-    { id:'GYM',  name:'Gimnasia (M)',    full:'Gimnasia y Esgrima de Mendoza', color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-32.8836, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
+    { id:'GIM',  name:'Gimnasia LP',     full:'Gimnasia y Esgrima La Plata',color:'#FFFFFF', ring:'#0B1F4D', ink:'#0B1F4D', pattern:'belt', aka:['Gimnasia La Plata'], lat:-34.9111, lon:-57.9317, region:'Buenos Aires (La Plata)',          outside:[] },
+    { id:'GYM',  name:'Gimnasia (M)',    full:'Gimnasia y Esgrima de Mendoza', color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', aka:['Gimnasia de Mendoza','Gimnasia Mendoza'], lat:-32.8836, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
     { id:'HUR',  name:'Huracán',         full:'CA Huracán',                 color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', lat:-34.6436, lon:-58.3964, region:'Buenos Aires (Parque Patricios)',  outside:['Ferro Carril Oeste'] },
     { id:'IND',  name:'Independiente',   full:'CA Independiente',           color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.6703, lon:-58.3711, region:'Buenos Aires (Avellaneda)',        outside:[] },
-    { id:'IRI',  name:'Ind. Rivadavia',  full:'Independiente Rivadavia',    color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-32.8872, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
-    { id:'INS',  name:'Instituto',       full:'CA Instituto',               color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.3833, lon:-64.1806, region:'Córdoba (Alta Córdoba)',          outside:['Racing de Córdoba'] },
+    { id:'IRI',  name:'Ind. Rivadavia',  full:'Independiente Rivadavia',    color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', aka:['Ind Rivadavia'], lat:-32.8872, lon:-68.8451, region:'Mendoza',                          outside:['Godoy Cruz','San Martín de Mendoza'] },
+    { id:'INS',  name:'Instituto',       full:'CA Instituto',               color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:-31.3833, lon:-64.1806, region:'Córdoba (Alta Córdoba)',          outside:['Racing de Córdoba'] },
     { id:'LAN',  name:'Lanús',           full:'CA Lanús',                   color:'#7A1C2E', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.7081, lon:-58.3922, region:'Buenos Aires (Lanús)',            outside:['Talleres de Remedios de Escalada','Temperley'] },
-    { id:'NOB',  name:'Newell’s',        full:'Newell’s Old Boys',          color:'#111111', ring:'#E30613', ink:'#FFFFFF', lat:-32.9558, lon:-60.6394, region:'Santa Fe (Rosario)',               outside:[] },
-    { id:'PLA',  name:'Platense',        full:'CA Platense',                color:'#FFFFFF', ring:'#6B3A1E', ink:'#6B3A1E', lat:-34.5417, lon:-58.4764, region:'Buenos Aires (Vicente López)',     outside:['Chacarita Juniors'] },
-    { id:'RAC',  name:'Racing',          full:'Racing Club',                color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', lat:-34.6675, lon:-58.3686, region:'Buenos Aires (Avellaneda)',        outside:[] },
-    { id:'RIV',  name:'River Plate',     full:'CA River Plate',             color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', lat:-34.5453, lon:-58.4498, region:'Buenos Aires (Belgrano)',          outside:[] },
-    { id:'ROS',  name:'Rosario Central', full:'CA Rosario Central',         color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', lat:-32.9142, lon:-60.6817, region:'Santa Fe (Rosario)',               outside:[] },
-    { id:'SLO',  name:'San Lorenzo',     full:'San Lorenzo de Almagro',     color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', lat:-34.6522, lon:-58.4406, region:'Buenos Aires (Boedo)',             outside:[] },
+    { id:'NOB',  name:'Newell’s',        full:'Newell’s Old Boys',          color:'#111111', ring:'#E30613', ink:'#FFFFFF', aka:['Newells Old Boys','Newells'], lat:-32.9558, lon:-60.6394, region:'Santa Fe (Rosario)',               outside:[] },
+    { id:'PLA',  name:'Platense',        full:'CA Platense',                color:'#FFFFFF', ring:'#6B3A1E', ink:'#6B3A1E', pattern:'belt', lat:-34.5417, lon:-58.4764, region:'Buenos Aires (Vicente López)',     outside:['Chacarita Juniors'] },
+    { id:'RAC',  name:'Racing',          full:'Racing Club',                color:'#75AADB', ring:'#FFFFFF', ink:'#0B2A4A', pattern:'stripes', lat:-34.6675, lon:-58.3686, region:'Buenos Aires (Avellaneda)',        outside:[] },
+    { id:'RIV',  name:'River Plate',     full:'CA River Plate',             color:'#FFFFFF', ring:'#E30613', ink:'#C8102E', pattern:'sash', lat:-34.5453, lon:-58.4498, region:'Buenos Aires (Belgrano)',          outside:[] },
+    { id:'ROS',  name:'Rosario Central', full:'CA Rosario Central',         color:'#0033A0', ring:'#FFD100', ink:'#FFFFFF', pattern:'stripes', lat:-32.9142, lon:-60.6817, region:'Santa Fe (Rosario)',               outside:[] },
+    { id:'SLO',  name:'San Lorenzo',     full:'San Lorenzo de Almagro',     color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', pattern:'stripes', lat:-34.6522, lon:-58.4406, region:'Buenos Aires (Boedo)',             outside:[] },
     { id:'SAR',  name:'Sarmiento',       full:'Sarmiento de Junín',         color:'#00843D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-34.5886, lon:-60.9422, region:'Buenos Aires (Junín)',            outside:['Douglas Haig'] },
-    { id:'TAL',  name:'Talleres',        full:'Talleres de Córdoba',        color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.3686, lon:-64.2464, region:'Córdoba (Chateau Carreras)',      outside:[] },
+    { id:'TAL',  name:'Talleres',        full:'Talleres de Córdoba',        color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:-31.3686, lon:-64.2464, region:'Córdoba (Chateau Carreras)',      outside:[] },
     { id:'TIG',  name:'Tigre',           full:'CA Tigre',                   color:'#0B1F4D', ring:'#E30613', ink:'#FFFFFF', lat:-34.4497, lon:-58.5425, region:'Buenos Aires (Victoria)',          outside:['Chacarita Juniors'] },
-    { id:'UNI',  name:'Unión',           full:'Unión de Santa Fe',          color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-31.6319, lon:-60.7161, region:'Santa Fe',                         outside:['Colón'] },
+    { id:'UNI',  name:'Unión',           full:'Unión de Santa Fe',          color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', aka:['Union Santa Fe'], lat:-31.6319, lon:-60.7161, region:'Santa Fe',                         outside:['Colón'] },
     { id:'VEL',  name:'Vélez',           full:'Vélez Sarsfield',            color:'#FFFFFF', ring:'#0033A0', ink:'#0033A0', lat:-34.6350, lon:-58.5208, region:'Buenos Aires (Liniers)',           outside:['Ferro Carril Oeste','Chacarita Juniors'] }
   ],
   links: [
@@ -786,26 +797,26 @@ module.exports = {
     'Only the 20 clubs in the 2026 Série A are shown. Internacional were relegated in 2025–26, so the Gre-Nal is missing; Botafogo are also down, along with Remo and Chapecoense. Pick a club to see who it dislikes outside the league.'
   ],
   nodes: [
-    { id:'CAP', name:'Athletico-PR',  full:'Athletico Paranaense',    color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:-25.4482, lon:-49.2769, region:'Paraná (Curitiba)',            outside:['Paraná Clube','Operário Ferroviário'] },
-    { id:'CAM', name:'Atlético-MG',   full:'Atlético Mineiro',        color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-19.9297, lon:-44.0142, region:'Minas Gerais (Belo Horizonte)', outside:['América Mineiro','Villa Nova'] },
+    { id:'CAP', name:'Athletico-PR',  full:'Athletico Paranaense',    color:'#E30613', ring:'#111111', ink:'#FFFFFF', aka:['Athletico PR','Atletico Paranaense'], lat:-25.4482, lon:-49.2769, region:'Paraná (Curitiba)',            outside:['Paraná Clube','Operário Ferroviário'] },
+    { id:'CAM', name:'Atlético-MG',   full:'Atlético Mineiro',        color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Atletico MG','Galo'], lat:-19.9297, lon:-44.0142, region:'Minas Gerais (Belo Horizonte)', outside:['América Mineiro','Villa Nova'] },
     { id:'BAH', name:'Bahia',         full:'EC Bahia',                color:'#0055A4', ring:'#E30613', ink:'#FFFFFF', lat:-12.9789, lon:-38.5044, region:'Bahia (Salvador)',             outside:['Juazeirense','Ceará'] },
-    { id:'BOT', name:'Botafogo',      full:'Botafogo FR',             color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-22.8917, lon:-43.2306, region:'Rio de Janeiro',               outside:[] },
+    { id:'BOT', name:'Botafogo',      full:'Botafogo FR',             color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', aka:['Fogao'], lat:-22.8917, lon:-43.2306, region:'Rio de Janeiro',               outside:[] },
     { id:'CHA', name:'Chapecoense',   full:'Chapecoense',             color:'#007A3D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-27.2672, lon:-52.6703, region:'Santa Catarina (Chapecó)',      outside:['Avaí','Figueirense','Joinville'] },
-    { id:'COR', name:'Corinthians',   full:'SC Corinthians Paulista', color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:-23.5453, lon:-46.4742, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
+    { id:'COR', name:'Corinthians',   full:'SC Corinthians Paulista', color:'#FFFFFF', ring:'#111111', ink:'#111111', aka:['SCCP'], lat:-23.5453, lon:-46.4742, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
     { id:'CFC', name:'Coritiba',      full:'Coritiba FBC',            color:'#007A3D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-25.4219, lon:-49.2619, region:'Paraná (Curitiba)',            outside:['Paraná Clube','Operário Ferroviário'] },
     { id:'CRU', name:'Cruzeiro',     full:'Cruzeiro EC',            color:'#0033A0', ring:'#FFFFFF', ink:'#FFFFFF', lat:-19.8659, lon:-43.9711, region:'Minas Gerais (Belo Horizonte)', outside:['América Mineiro'] },
-    { id:'FLA', name:'Flamengo',      full:'CR Flamengo',             color:'#C8102E', ring:'#111111', ink:'#FFFFFF', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro',               outside:[] },
-    { id:'FLU', name:'Fluminense',    full:'Fluminense FC',           color:'#7A1C2E', ring:'#007A3D', ink:'#FFFFFF', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro',               outside:[] },
-    { id:'GRE', name:'Grêmio',        full:'Grêmio FBPA',             color:'#0D80BF', ring:'#111111', ink:'#FFFFFF', lat:-29.9737, lon:-51.1943, region:'Rio Grande do Sul (Porto Alegre)', outside:['Juventude','Caxias'] },
-    { id:'SCI', name:'Internacional', full:'SC Internacional',        color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:-30.0654, lon:-51.2359, region:'Rio Grande do Sul (Porto Alegre)', outside:['Juventude','Caxias'] },
+    { id:'FLA', name:'Flamengo',      full:'CR Flamengo',             color:'#C8102E', ring:'#111111', ink:'#FFFFFF', pattern:'hoops', aka:['Mengao'], lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro',               outside:[] },
+    { id:'FLU', name:'Fluminense',    full:'Fluminense FC',           color:'#7A1C2E', ring:'#007A3D', ink:'#FFFFFF', pattern:'stripes', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro',               outside:[] },
+    { id:'GRE', name:'Grêmio',        full:'Grêmio FBPA',             color:'#0D80BF', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', lat:-29.9737, lon:-51.1943, region:'Rio Grande do Sul (Porto Alegre)', outside:['Juventude','Caxias'] },
+    { id:'SCI', name:'Internacional', full:'SC Internacional',        color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'hoops', aka:['Inter RS','Internacional RS'], lat:-30.0654, lon:-51.2359, region:'Rio Grande do Sul (Porto Alegre)', outside:['Juventude','Caxias'] },
     { id:'MIR', name:'Mirassol',      full:'Mirassol FC',             color:'#FFD100', ring:'#007A3D', ink:'#0B2A4A', lat:-20.8181, lon:-49.5064, region:'São Paulo (interior)',          outside:['Novorizontino','América-SP'] },
     { id:'PAL', name:'Palmeiras',     full:'SE Palmeiras',            color:'#007A3D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-23.5275, lon:-46.6784, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
-    { id:'RBB', name:'Bragantino',    full:'Red Bull Bragantino',     color:'#FFFFFF', ring:'#DD0741', ink:'#DD0741', lat:-22.9654, lon:-46.5425, region:'São Paulo (interior)',          outside:['Guarani','Ponte Preta'] },
+    { id:'RBB', name:'Bragantino',    full:'Red Bull Bragantino',     color:'#FFFFFF', ring:'#DD0741', ink:'#DD0741', aka:['RB Bragantino'], lat:-22.9654, lon:-46.5425, region:'São Paulo (interior)',          outside:['Guarani','Ponte Preta'] },
     { id:'REM', name:'Remo',          full:'Clube do Remo',           color:'#0B1F4D', ring:'#FFFFFF', ink:'#FFFFFF', lat:-1.4372,  lon:-48.4686, region:'Pará (Belém)',                  outside:['Paysandu','Águia de Marabá'] },
     { id:'SAN', name:'Santos',        full:'Santos FC',               color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:-23.9618, lon:-46.3336, region:'São Paulo (Baixada Santista)',  outside:['Jabaquara','Portuguesa'] },
-    { id:'SAO', name:'São Paulo',     full:'São Paulo FC',            color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:-23.6001, lon:-46.7203, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
+    { id:'SAO', name:'São Paulo',     full:'São Paulo FC',            color:'#E30613', ring:'#111111', ink:'#FFFFFF', aka:['SPFC'], lat:-23.6001, lon:-46.7203, region:'São Paulo (capital)',           outside:['Guarani','Ponte Preta'] },
     { id:'VAS', name:'Vasco',         full:'CR Vasco da Gama',        color:'#111111', ring:'#FFFFFF', ink:'#FFFFFF', lat:-22.8911, lon:-43.2281, region:'Rio de Janeiro',               outside:[] },
-    { id:'VIT', name:'Vitória',       full:'EC Vitória',              color:'#E30613', ring:'#111111', ink:'#FFFFFF', lat:-12.9442, lon:-38.4211, region:'Bahia (Salvador)',             outside:['Juazeirense','Ceará'] }
+    { id:'VIT', name:'Vitória',       full:'EC Vitória',              color:'#E30613', ring:'#111111', ink:'#FFFFFF', pattern:'hoops', lat:-12.9442, lon:-38.4211, region:'Bahia (Salvador)',             outside:['Juazeirense','Ceará'] }
   ],
   links: [
     { a:'COR', b:'PAL', w:10, type:'derby',    name:'Derby Paulista', note:'The São Paulo derby between the state’s two most popular clubs, and the biggest fixture in Brazilian club football.' },
@@ -861,7 +872,7 @@ module.exports = {
   ],
   nodes: [
     { id:'ARS', rank:1,  name:'Arsenal',       full:'Arsenal',                 color:'#EF0107', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.5549, lon:-0.1084, region:'London, England',            outside:['West Ham United'] },
-    { id:'BAY', rank:2,  name:'Bayern',        full:'Bayern Munich',           color:'#DC052D', ring:'#FFFFFF', ink:'#FFFFFF', lat:48.2188, lon:11.6247, region:'Munich, Germany',            outside:['1860 Munich','1. FC Nürnberg'] },
+    { id:'BAY', rank:2,  name:'Bayern',        full:'Bayern Munich',           color:'#DC052D', ring:'#FFFFFF', ink:'#FFFFFF', club:'bayern-munich', lat:48.2188, lon:11.6247, region:'Munich, Germany',            outside:['1860 Munich','1. FC Nürnberg'] },
     { id:'PSG', rank:3,  name:'Paris SG',      full:'Paris Saint-Germain',     color:'#004170', ring:'#DA291C', ink:'#FFFFFF', lat:48.8414, lon:2.2530,  region:'Paris, France',              outside:['Marseille','Lyon'] },
     { id:'BAR', rank:4,  name:'Barcelona',     full:'FC Barcelona',            color:'#A50044', ring:'#004D98', ink:'#FFFFFF', lat:41.3809, lon:2.1228,  region:'Barcelona, Spain',           outside:['Espanyol'] },
     { id:'MCI', rank:5,  name:'Man City',      full:'Manchester City',         color:'#6CABDD', ring:'#FFFFFF', ink:'#1C2C5B', lat:53.4831, lon:-2.2004, region:'Manchester, England',        outside:[] },
@@ -874,20 +885,20 @@ module.exports = {
     { id:'CHE', rank:12, name:'Chelsea',       full:'Chelsea',                 color:'#034694', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.4817, lon:-0.1910, region:'London, England',            outside:['West Ham United','Millwall'] },
     { id:'SLB', rank:13, name:'Benfica',       full:'SL Benfica',              color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:38.7527, lon:-9.1847, region:'Lisbon, Portugal',           outside:[] },
     { id:'BVB', rank:14, name:'Dortmund',      full:'Borussia Dortmund',       color:'#FDE100', ring:'#111111', ink:'#111111', lat:51.4926, lon:7.4519,  region:'Dortmund, Germany',          outside:['Schalke 04'] },
-    { id:'CLU', rank:15, name:'Club Brugge',   full:'Club Brugge',             color:'#0055A4', ring:'#111111', ink:'#FFFFFF', lat:51.1933, lon:3.1806,  region:'Bruges, Belgium',            outside:['Anderlecht','Standard Liège'] },
+    { id:'CLU', rank:15, name:'Club Brugge',   full:'Club Brugge',             color:'#0055A4', ring:'#111111', ink:'#FFFFFF', pattern:'stripes', lat:51.1933, lon:3.1806,  region:'Bruges, Belgium',            outside:['Anderlecht','Standard Liège'] },
     { id:'EVE', rank:16, name:'Everton',       full:'Everton',                 color:'#003399', ring:'#FFFFFF', ink:'#FFFFFF', lat:53.4247, lon:-2.9987, region:'Liverpool, England',          outside:[] },
     { id:'COM', rank:17, name:'Como',          full:'Como 1907',               color:'#0054A6', ring:'#FFFFFF', ink:'#FFFFFF', lat:45.8131, lon:9.0761,  region:'Como, Italy',                outside:['Lecco','Varese'] },
     { id:'TOT', rank:18, name:'Spurs',         full:'Tottenham Hotspur',       color:'#132257', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.6043, lon:-0.0665, region:'London, England',            outside:['West Ham United'] },
-    { id:'USG', rank:19, name:'Union SG',      full:'Union Saint-Gilloise',    color:'#FFD100', ring:'#1D4E9E', ink:'#1D4E9E', lat:50.8211, lon:4.3292,  region:'Brussels, Belgium',          outside:['Anderlecht'] },
+    { id:'USG', rank:19, name:'Union SG',      full:'Union Saint-Gilloise',    color:'#FFD100', ring:'#1D4E9E', ink:'#1D4E9E', aka:['Union Saint Gilloise'], lat:50.8211, lon:4.3292,  region:'Brussels, Belgium',          outside:['Anderlecht'] },
     { id:'ATM', rank:20, name:'Atlético',      full:'Atlético de Madrid',      color:'#CB3524', ring:'#FFFFFF', ink:'#FFFFFF', lat:40.4362, lon:-3.5995, region:'Madrid, Spain',              outside:[] },
     { id:'BRE', rank:21, name:'Brentford',     full:'Brentford',               color:'#E30613', ring:'#FFFFFF', ink:'#FFFFFF', lat:51.4907, lon:-0.2889, region:'London, England',            outside:['Queens Park Rangers'] },
     { id:'ROM', rank:22, name:'Roma',          full:'AS Roma',                 color:'#8E1F2F', ring:'#F0BC42', ink:'#FFFFFF', lat:41.9341, lon:12.4547, region:'Rome, Italy',                outside:['Lazio','Napoli'] },
     { id:'LEE', rank:23, name:'Leeds',         full:'Leeds United',            color:'#FFCD00', ring:'#1D428A', ink:'#1D428A', lat:53.7778, lon:-1.5722, region:'Leeds, England',             outside:['Sheffield United','Bradford City'] },
     { id:'FLA', rank:24, name:'Flamengo',      full:'CR Flamengo',             color:'#C8102E', ring:'#111111', ink:'#FFFFFF', lat:-22.9121, lon:-43.2302, region:'Rio de Janeiro, Brazil',     outside:['Fluminense','Botafogo','Vasco da Gama'] },
-    { id:'SCP', rank:25, name:'Sporting CP',   full:'Sporting CP',             color:'#008057', ring:'#FFFFFF', ink:'#FFFFFF', lat:38.7611, lon:-9.1608, region:'Lisbon, Portugal',           outside:[] },
+    { id:'SCP', rank:25, name:'Sporting CP',   full:'Sporting CP',             color:'#008057', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'hoops', aka:['Sporting Lisbon','Sporting Lisboa'], lat:38.7611, lon:-9.1608, region:'Lisbon, Portugal',           outside:[] },
     { id:'NEW', rank:26, name:'Newcastle',     full:'Newcastle United',        color:'#241F20', ring:'#FFFFFF', ink:'#FFFFFF', lat:54.9755, lon:-1.6217, region:'Newcastle, England',         outside:['Sunderland','Middlesbrough'] },
     { id:'MUN', rank:27, name:'Man Utd',       full:'Manchester United',       color:'#DA291C', ring:'#111111', ink:'#FFFFFF', lat:53.4631, lon:-2.2913, region:'Manchester, England',        outside:[] },
-    { id:'FCP', rank:28, name:'Porto',         full:'FC Porto',                color:'#00428C', ring:'#FFFFFF', ink:'#FFFFFF', lat:41.1618, lon:-8.5841, region:'Porto, Portugal',            outside:[] },
+    { id:'FCP', rank:28, name:'Porto',         full:'FC Porto',                color:'#00428C', ring:'#FFFFFF', ink:'#FFFFFF', pattern:'stripes', lat:41.1618, lon:-8.5841, region:'Porto, Portugal',            outside:[] },
     { id:'NFO', rank:29, name:'Nottm Forest',  full:'Nottingham Forest',       color:'#DD0000', ring:'#FFFFFF', ink:'#FFFFFF', lat:52.9400, lon:-1.1327, region:'Nottingham, England',        outside:['Derby County','Leicester City'] },
     { id:'FUL', rank:30, name:'Fulham',        full:'Fulham',                  color:'#FFFFFF', ring:'#111111', ink:'#111111', lat:51.4749, lon:-0.2217, region:'London, England',            outside:['Queens Park Rangers'] }
   ],
@@ -982,6 +993,7 @@ module.exports = {
   title: 'International teams rivalry graph',
   season: 'FIFA men’s ranking, 18 Nov 2026',
   unit: 'national team',
+  nation: true,                       // national teams: the description shows the flag of the country
   unitPlural: 'national teams',
   rivalScope: 'the top 30',
   noRival: 'No rival in the top 30',
@@ -1091,6 +1103,119 @@ module.exports = {
 })();
 </script>
 <script>
+/* Football rivalries — flags of the national teams (inline SVG). Generated from src/flags.js; do not edit by hand. */
+const FLAGS = (function () {
+  const module = { exports: {} }, exports = module.exports;
+/*
+ * Flags of the national teams, drawn as inline SVG so the page stays self-contained.
+ * Every flag is 40 units high; w is its width (3:2 unless the real flag is square).
+ * Emblems that are intricate in real life (Spain, Mexico, Ecuador, Iran, Egypt, …) are simplified.
+ */
+const svg = (w, body) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 40" aria-hidden="true" focusable="false">' + body + '</svg>';
+const R = (x, y, w, h, fill) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"/>';
+const C = (cx, cy, r, fill) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + fill + '"/>';
+const P = (d, attrs) => '<path d="' + d + '" ' + attrs + '/>';
+const h3 = (top, mid, bot) => svg(60, R(0, 0, 60, 40, mid) + R(0, 0, 60, 13.34, top) + R(0, 26.66, 60, 13.34, bot));
+const v3body = (left, mid, right) => R(0, 0, 60, 40, mid) + R(0, 0, 20, 40, left) + R(40, 0, 20, 40, right);
+const v3 = (left, mid, right) => svg(60, v3body(left, mid, right));
+
+// a sun: a disc with a ring of short rays
+const sun = (cx, cy, r, fill) => C(cx, cy, r, fill) +
+  '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 1.62).toFixed(2) + '" fill="none" stroke="' + fill + '" stroke-width="' + (r * 0.5).toFixed(2) + '" stroke-dasharray="' + (r * 0.46).toFixed(2) + ' ' + (r * 0.558).toFixed(2) + '"/>';
+
+// a five-pointed star drawn as a continuous line (the Moroccan pentagram) or filled
+const star5 = (cx, cy, r, attrs) => {
+  const pts = [0, 2, 4, 1, 3].map(i => {
+    const a = (-90 + i * 72) * Math.PI / 180;
+    return (cx + r * Math.cos(a)).toFixed(2) + ' ' + (cy + r * Math.sin(a)).toFixed(2);
+  });
+  return P('M' + pts.join('L') + 'Z', attrs);
+};
+
+// Union Jack, used in the canton of the Australian flag
+const unionJack = R(0, 0, 60, 40, '#012169') +
+  P('M0 0L60 40M60 0L0 40', 'stroke="#fff" stroke-width="7"') +
+  P('M0 0L60 40M60 0L0 40', 'stroke="#c8102e" stroke-width="3"') +
+  R(25, 0, 10, 40, '#fff') + R(0, 15, 60, 10, '#fff') + R(27.5, 0, 5, 40, '#c8102e') + R(0, 17.5, 60, 5, '#c8102e');
+
+// one trigram of the South Korean flag: three bars, each whole or split in two
+const trigram = (cx, cy, deg, bars) => {
+  const bar = (y, whole) => whole ? R(-4.2, y, 8.4, 1.5, '#111') : R(-4.2, y, 3.6, 1.5, '#111') + R(0.6, y, 3.6, 1.5, '#111');
+  return '<g transform="translate(' + cx + ' ' + cy + ') rotate(' + deg + ')">' + bars.map((whole, i) => bar(-3.55 + i * 2.8, whole)).join('') + '</g>';
+};
+
+module.exports = {
+  // Spain: red, yellow, red with a simplified coat of arms
+  ESP: svg(60, R(0, 0, 60, 40, '#aa151b') + R(0, 10, 60, 20, '#f1bf00') +
+    R(12, 16.5, 2.2, 8, '#c9c9c9') + R(25.8, 16.5, 2.2, 8, '#c9c9c9') + R(15.2, 13.4, 9.6, 14, '#aa151b') + R(16.6, 15, 6.8, 10.8, '#f1bf00') + R(17.6, 10.8, 4.8, 2.2, '#aa151b')),
+  // Argentina: light blue, white, light blue with the Sun of May
+  ARG: svg(60, R(0, 0, 60, 40, '#fff') + R(0, 0, 60, 13.34, '#74acdf') + R(0, 26.66, 60, 13.34, '#74acdf') + sun(30, 20, 3.1, '#f6b40e')),
+  FRA: v3('#002395', '#fff', '#ed2939'),
+  // England: St George's Cross
+  ENG: svg(60, R(0, 0, 60, 40, '#fff') + R(0, 16, 60, 8, '#ce1124') + R(26, 0, 8, 40, '#ce1124')),
+  // Morocco: red with the green pentagram
+  MAR: svg(60, R(0, 0, 60, 40, '#c1272d') + star5(30, 20.6, 9.6, 'fill="none" stroke="#006233" stroke-width="1.8"')),
+  // Portugal: green and red with the armillary sphere and shield
+  POR: svg(60, R(0, 0, 60, 40, '#da291c') + R(0, 0, 24, 40, '#046a38') +
+    '<circle cx="24" cy="20" r="7.8" fill="none" stroke="#ffe900" stroke-width="1.7"/>' +
+    R(20.4, 15.8, 7.2, 8.4, '#fff') + R(21.3, 16.7, 5.4, 2.4, '#da291c') + R(21.3, 20.9, 5.4, 2.4, '#da291c')),
+  // Brazil: green, yellow diamond, blue globe with the white band
+  BRA: svg(60, R(0, 0, 60, 40, '#009c3b') + P('M30 4.5L55.5 20L30 35.5L4.5 20Z', 'fill="#ffdf00"') + C(30, 20, 7.6, '#002776') +
+    P('M22.7 18.1Q30 15.2 37.3 20.9', 'fill="none" stroke="#fff" stroke-width="1.7"')),
+  BEL: v3('#000', '#fdda24', '#ef3340'),
+  NED: h3('#ae1c28', '#fff', '#21468b'),
+  COL: svg(60, R(0, 0, 60, 40, '#fcd116') + R(0, 20, 60, 10, '#003893') + R(0, 30, 60, 10, '#ce1126')),
+  GER: h3('#000', '#dd0000', '#ffce00'),
+  // Switzerland: square, red with the white cross
+  SUI: svg(40, R(0, 0, 40, 40, '#d52b1e') + R(16.5, 8, 7, 24, '#fff') + R(8, 16.5, 24, 7, '#fff')),
+  // Mexico: green, white, red with a simplified eagle
+  MEX: svg(60, v3body('#006847', '#fff', '#ce1126') + C(30, 19.2, 3.3, '#8a5a2b') + P('M26 22Q30 26.6 34 22', 'fill="none" stroke="#006847" stroke-width="1.6" stroke-linecap="round"')),
+  ITA: v3('#009246', '#fff', '#ce2b37'),
+  // Croatia: red, white, blue with the chequered shield
+  CRO: svg(60, R(0, 0, 60, 40, '#fff') + R(0, 0, 60, 13.34, '#ff0000') + R(0, 26.66, 60, 13.34, '#171796') +
+    P('M25 14h2v2h-2zM29 14h2v2h-2zM33 14h2v2h-2zM27 16h2v2h-2zM31 16h2v2h-2zM25 18h2v2h-2zM29 18h2v2h-2zM33 18h2v2h-2zM27 20h2v2h-2zM31 20h2v2h-2zM25 22h2v2h-2zM29 22h2v2h-2zM33 22h2v2h-2z', 'fill="#ff0000"') +
+    P('M25 13.6Q30 8.8 35 13.6Z', 'fill="#171796"')),
+  // United States: thirteen stripes and a canton of stars
+  USA: svg(60, R(0, 0, 60, 40, '#fff') + [0, 6.154, 12.308, 18.462, 24.615, 30.769, 36.923].map(y => R(0, y, 60, 3.077, '#b22234')).join('') +
+    R(0, 0, 24, 21.54, '#3c3b6e') +
+    [3.2, 8.4, 13.6, 18.8].map(y => [3.6, 7.8, 12, 16.2, 20.4].map(x => C(x, y, 0.95, '#fff')).join('')).join('')),
+  JPN: svg(60, R(0, 0, 60, 40, '#fff') + C(30, 20, 12, '#bc002d')),
+  // Senegal: green, yellow, red with the green star
+  SEN: svg(60, R(0, 0, 60, 40, '#fdef42') + R(0, 0, 20, 40, '#00853f') + R(40, 0, 20, 40, '#e31b23') + star5(30, 20.4, 6.4, 'fill="#00853f"')),
+  // Norway: red with the blue Nordic cross outlined in white
+  NOR: svg(60, R(0, 0, 60, 40, '#ba0c2f') + R(16.36, 0, 10.91, 40, '#fff') + R(0, 15, 60, 10, '#fff') + R(19.09, 0, 5.45, 40, '#00205b') + R(0, 17.5, 60, 5, '#00205b')),
+  // Uruguay: nine stripes with a sun in the canton
+  URU: svg(60, R(0, 0, 60, 40, '#fff') + [4.444, 13.333, 22.222, 31.111].map(y => R(0, y, 60, 4.444, '#0038a8')).join('') + R(0, 0, 22, 17.78, '#fff') + sun(11, 8.9, 2.9, '#f6b40e')),
+  // Denmark: red with the white Nordic cross
+  DEN: svg(60, R(0, 0, 60, 40, '#c8102e') + R(19.46, 0, 6.49, 40, '#fff') + R(0, 17.14, 60, 5.71, '#fff')),
+  AUT: h3('#ed2939', '#fff', '#ed2939'),
+  // Iran: green, white, red with a simplified emblem
+  IRN: svg(60, R(0, 0, 60, 40, '#fff') + R(0, 0, 60, 13.34, '#239f40') + R(0, 26.66, 60, 13.34, '#da0000') +
+    P('M30 14v11M26.4 17q-1.8 5 3.6 8M33.6 17q1.8 5-3.6 8', 'fill="none" stroke="#da0000" stroke-width="1.8" stroke-linecap="round"')),
+  // Ecuador: yellow, blue, red with a simplified coat of arms
+  ECU: svg(60, R(0, 0, 60, 40, '#ffd100') + R(0, 20, 60, 10, '#0072ce') + R(0, 30, 60, 10, '#ef3340') +
+    '<ellipse cx="30" cy="20.4" rx="3.7" ry="4.7" fill="#8b6b3a"/>' + P('M26.2 20Q30 26 33.8 20', 'fill="none" stroke="#2e7d32" stroke-width="1.5"') + C(30, 15.6, 1.4, '#c8a23a')),
+  // Canada: red bands and the maple leaf
+  CAN: svg(60, R(0, 0, 60, 40, '#fff') + R(0, 0, 15, 40, '#d80621') + R(45, 0, 15, 40, '#d80621') +
+    '<g transform="translate(30 19.4)" fill="#d80621"><path d="M0-13.6L3.1-7.3L7.6-9.9L6-3L12.4-4.8L9.6 1.4L11 4.4L2 3.4L1.2 3.4L1.2 12.6L-1.2 12.6L-1.2 3.4L-2 3.4L-11 4.4L-9.6 1.4L-12.4-4.8L-6-3L-7.6-9.9L-3.1-7.3Z"/></g>'),
+  // Egypt: red, white, black with a simplified golden eagle
+  EGY: svg(60, R(0, 0, 60, 40, '#fff') + R(0, 0, 60, 13.34, '#ce1126') + R(0, 26.66, 60, 13.34, '#000') + P('M26.2 17.4Q30 12.4 33.8 17.4V22.8H26.2Z', 'fill="#c09300"')),
+  // Australia: blue with the Union Jack and the stars
+  AUS: svg(60, R(0, 0, 60, 40, '#00008b') + '<svg x="0" y="0" width="30" height="20" viewBox="0 0 60 40">' + unionJack + '</svg>' +
+    sun(15, 30, 2.4, '#fff') + [[45, 7, 1.5], [52.5, 13, 1.3], [41.5, 15.5, 1.3], [47.5, 22.5, 1.3], [45.5, 33, 1.5]].map(s => C(s[0], s[1], s[2], '#fff')).join('')),
+  CIV: v3('#f77f00', '#fff', '#009e60'),
+  NGA: v3('#008751', '#fff', '#008751'),
+  // South Korea: white with the taegeuk and the four trigrams
+  KOR: svg(60, R(0, 0, 60, 40, '#fff') +
+    '<g transform="rotate(33.7 30 20)"><path d="M21 20A9 9 0 0 1 39 20A4.5 4.5 0 0 0 30 20A4.5 4.5 0 0 1 21 20Z" fill="#cd2e3a"/>' +
+    '<path d="M21 20A9 9 0 0 0 39 20A4.5 4.5 0 0 0 30 20A4.5 4.5 0 0 1 21 20Z" fill="#0047a0"/></g>' +
+    trigram(11, 8.5, -45, [true, true, true]) + trigram(49, 8.5, 45, [true, false, true]) +
+    trigram(11, 31.5, 45, [false, true, false]) + trigram(49, 31.5, -45, [false, false, false]))
+};
+  return module.exports;
+})();
+</script>
+<script>
 /*
  * Football rivalries — application code.
  * DATASETS is defined by the data script that is inlined just before this one.
@@ -1132,7 +1257,7 @@ module.exports = {
      =================================================================== */
   function buildGraph(key) {
     ds = DATASETS.find(d => d.key === key) || DATASETS[0];
-    nodes = ds.nodes.map(c => Object.assign({}, c, { total: 0, degree: 0, x: 0, y: 0, vx: 0, vy: 0, pinned: false }));
+    nodes = ds.nodes.map(c => Object.assign({}, c, { total: 0, degree: 0, x: 0, y: 0, vx: 0, vy: 0, pinned: false, nation: !!ds.nation }));
     nodeById = {};
     nodes.forEach(n => { nodeById[n.id] = n; });
     links = ds.links.map((r, i) => {
@@ -1142,6 +1267,10 @@ module.exports = {
       return { id: i, source: s, target: t, weight: r.w, type: r.type, name: r.name || '', note: r.note };
     });
     nodes.forEach(n => { n.baseR = 17 + n.total * 0.16; n.r = n.baseR; });
+    nodes.forEach(n => {
+      const look = clubLook[n.club || fold(n.full)] || {};
+      n.pattern = look.pattern; n.pc = look.pc; n.logo = look.logo;
+    });
   }
 
   /* ===================================================================
@@ -1173,7 +1302,41 @@ module.exports = {
     return e;
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const dotHtml = c => '<span class="dot" style="background:' + c.color + ';border-color:' + c.ring + '"></span>';
+  // emblem of a team: its flag for a national team, a crest in the club's colours for a club
+  let emblemSeq = 0;
+  const SHIELD = 'M3 2.5H37V21C37 32.5 29.5 39.5 20 43.5C10.5 39.5 3 32.5 3 21Z';
+  const rect = (x, y, w, h, fill) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"/>';
+  const luminance = c => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
+    return m ? (0.2126 * parseInt(m[1], 16) + 0.7152 * parseInt(m[2], 16) + 0.0722 * parseInt(m[3], 16)) / 255 : 0;
+  };
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const inkOn = (band, ink) => [ink, '#111111', '#ffffff'].reduce((best, c) => contrast(c, band) > contrast(best, band) ? c : best);
+
+  // a shield in the club's colours: an optional kit pattern (stripes, hoops, halves, sash, band, belt) and the code on a band
+  function crestSvg(n) {
+    const id = 'crestClip' + (++emblemSeq), pc = n.pc || n.ring, p = n.pattern || 'plain';
+    let art = '';
+    if (p === 'stripes') art = rect(3, 0, 6, 46, pc) + rect(15, 0, 6, 46, pc) + rect(27, 0, 6, 46, pc);
+    else if (p === 'hoops') art = rect(0, 5, 40, 6, pc) + rect(0, 17, 40, 6, pc) + rect(0, 29, 40, 6, pc);
+    else if (p === 'halves') art = rect(20, 0, 20, 46, pc);
+    else if (p === 'sash') art = '<path d="M-7.43-2.94L-.57-8.66L47.43 48.94L40.57 54.66Z" fill="' + pc + '"/>';
+    else if (p === 'band') art = rect(14.4, 0, 11.2, 46, '#ffffff') + rect(16, 0, 8, 46, pc);
+    const band = p === 'belt' ? pc : n.color;
+    const edges = p === 'belt' ? '' : rect(0, 16.5, 40, 1, n.ring) + rect(0, 26.5, 40, 1, n.ring);
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 46" aria-hidden="true" focusable="false">' +
+      '<clipPath id="' + id + '"><path d="' + SHIELD + '"/></clipPath>' +
+      '<path d="' + SHIELD + '" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="4.6"/>' +
+      '<g clip-path="url(#' + id + ')">' + rect(0, 0, 40, 46, n.color) + art + rect(0, 16.5, 40, 11, band) + edges + '</g>' +
+      '<path d="' + SHIELD + '" fill="none" stroke="' + n.ring + '" stroke-width="2.4"/>' +
+      '<text x="20" y="22.3" text-anchor="middle" dominant-baseline="central" font-size="11.5" font-weight="800" fill="' + inkOn(band, n.ink) + '">' + esc(n.id) + '</text></svg>';
+  }
+  function emblemHtml(n, size) {
+    if (n.logo) return '<img class="emblem ' + size + '" src="' + esc(n.logo) + '" alt="">';
+    const flag = n.nation ? FLAGS[n.id] : null;
+    if (flag) return '<span class="emblem flag ' + size + '" style="width:calc(var(--e) * ' + (+(/viewBox="0 0 (\d+) 40"/.exec(flag) || [0, 60])[1] / 40).toFixed(3) + ')">' + flag + '</span>';
+    return '<span class="emblem crest ' + size + '" style="width:calc(var(--e) * 0.87)">' + crestSvg(n) + '</span>';
+  }
   const badgeHtml = t => '<span class="badge ' + t + '">' + typeLabel(t) + '</span>';
   const pairName = l => l.source.name + ' v ' + l.target.name;
 
@@ -1241,21 +1404,36 @@ module.exports = {
   }
 
   // competition tabs and the team search index are built once, from all datasets
-  let allTeams = [];
+  let allTeams = [], clubLook = {};
   function buildPickers() {
     tabsEl.innerHTML = DATASETS.map(d => '<button class="tab" data-key="' + d.key + '" aria-pressed="false">' + esc(d.tab) + '</button>').join('');
     allTeams = [];
     DATASETS.forEach(d => {
-      const list = d.nodes.slice();
-      if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
       const totals = {};
       d.links.forEach(l => { totals[l.a] = (totals[l.a] || 0) + l.w; totals[l.b] = (totals[l.b] || 0) + l.w; });
+      const list = d.nodes.slice();
+      if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
       list.forEach(n => allTeams.push({
-        key: d.key, tab: d.tab, id: n.id, full: n.full, color: n.color, ring: n.ring, rank: n.rank, total: totals[n.id] || 0,
-        fname: fold(n.full), fid: fold(n.id),
-        hay: fold(n.full + ' ' + n.name + ' ' + n.id + ' ' + (n.region || '') + ' ' + d.tab),
-        fwords: fold(n.full + ' ' + n.name).split(/[^a-z0-9]+/).filter(Boolean)   // for abbreviations: "man u" -> Manchester United
+        key: d.key, tab: d.tab, id: n.id, full: n.full, region: n.region, color: n.color, ring: n.ring, rank: n.rank, total: totals[n.id] || 0,
+        nation: !!d.nation, pattern: n.pattern, pc: n.pc, logo: n.logo,
+        club: n.club || fold(n.full),                 // the same club has the same full name in every competition
+        own: [n.full, n.name].concat(n.aka || [])
       }));
+    });
+    // a club that appears in several competitions can be found by every name it has in any of them
+    const byClub = {};
+    allTeams.forEach(t => { (byClub[t.club] = byClub[t.club] || []).push(t); });
+    allTeams.forEach(t => {
+      const names = new Set();
+      byClub[t.club].forEach(o => o.own.forEach(nm => names.add(fold(nm))));
+      t.names = Array.from(names);
+      t.hay = fold([t.full, t.name, t.id, t.region, t.tab].concat(t.aka || [], t.names).join(' '));
+    });
+    // and it looks the same in each of them: the crest pattern and any logo are shared
+    clubLook = {};
+    Object.keys(byClub).forEach(c => {
+      const styled = byClub[c].find(t => t.pattern), logo = byClub[c].find(t => t.logo);
+      clubLook[c] = { pattern: styled && styled.pattern, pc: styled && styled.pc, logo: logo && logo.logo };
     });
   }
 
@@ -1274,8 +1452,8 @@ module.exports = {
   }
 
   /* ---- team search: type part of a name, a three-letter code, a city or a competition to find any team ---- */
-  let comboOpen = false, comboItems = [], comboIndex = -1;
-  const FOLD = { 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'æ': 'ae', 'œ': 'oe', '’': "'", '‘': "'", '–': '-', '—': '-' };
+  let comboOpen = false, comboClubs = [], comboIndex = -1, comboPick = 0;
+  const FOLD = { 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'æ': 'ae', 'œ': 'oe', '&': 'and', '’': "'", '‘': "'", '–': '-', '—': '-' };
   const foldChar = c => FOLD[c] || c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fold = s => Array.from(String(s), foldChar).join('');          // "São Paulo" -> "sao paulo", "Köln" -> "koln"
 
@@ -1286,30 +1464,13 @@ module.exports = {
     teamClear.hidden = !teamSearch.value;
   }
 
-  // best matches first: exact, then names that start with the words, then the earliest hit
-  function searchTeams(q) {
-    const tokens = fold(q).split(/\s+/).filter(Boolean);
-    if (!tokens.length) {
-      const mine = allTeams.filter(t => t.key === ds.key);
-      return { items: mine, total: mine.length, tokens };
-    }
-    const whole = tokens.join(' '), scored = [];
-    allTeams.forEach(t => {
-      let pos = Infinity;
-      for (const tok of tokens) { const i = t.hay.indexOf(tok); if (i < 0) return; if (i < pos) pos = i; }
-      let s = -Math.min(pos, 80) * 0.25;
-      if (t.fname === whole || t.fid === whole) s += 100;
-      else if (t.fname.startsWith(whole) || t.fid.startsWith(whole)) s += 60;
-      else if (t.fname.includes(whole)) s += 45;
-      else if (abbreviates(t.fwords, tokens)) s += 40;                // each word of the query starts a later word of the name
-      else if (t.fid.startsWith(tokens[0])) s += 20;
-      if (t.key === ds.key) s += 6;                                     // a tie goes to the competition on screen
-      scored.push({ t, s });
-    });
-    scored.sort((p, q) => q.s - p.s || q.t.total - p.t.total || p.t.full.localeCompare(q.t.full));   // then the bigger clubs
-    return { items: scored.slice(0, 40).map(o => o.t), total: scored.length, tokens };
+  // how well a name fits the query: exact, then a prefix, then a whole phrase, then an abbreviation
+  function nameScore(f, tokens, whole) {
+    if (f === whole) return 100;
+    if (f.startsWith(whole)) return 60;
+    if (f.includes(whole)) return 45;
+    return abbreviates(f.split(/[^a-z0-9]+/).filter(Boolean), tokens) ? 40 : 0;
   }
-
   // "man u" abbreviates "Manchester United", "man c" does not
   function abbreviates(words, tokens) {
     let from = 0;
@@ -1320,6 +1481,37 @@ module.exports = {
       from = k + 1;
     }
     return true;
+  }
+
+  // clubs that match, best first; each one comes with every competition it appears in
+  function searchTeams(q) {
+    const tokens = fold(q).split(/\s+/).filter(Boolean);
+    const byClub = new Map();
+    if (!tokens.length) {
+      // nothing typed: the teams of the competition on screen, in its own order
+      allTeams.forEach(t => {
+        if (t.key !== ds.key) return;
+        const g = byClub.get(t.club);
+        if (g) g.entries.push(t); else byClub.set(t.club, { s: 0, entries: [t] });
+      });
+      byClub.forEach(g => { allTeams.forEach(t => { if (t.club === g.entries[0].club && t.key !== ds.key) g.entries.push(t); }); });
+    } else {
+      const whole = tokens.join(' ');
+      allTeams.forEach(t => {
+        let pos = Infinity;
+        for (const tok of tokens) { const i = t.hay.indexOf(tok); if (i < 0) return; if (i < pos) pos = i; }
+        let best = 0;
+        t.names.forEach(f => { const v = nameScore(f, tokens, whole); if (v > best) best = v; });
+        const s = best - Math.min(pos, 80) * 0.25 + (t.key === ds.key ? 6 : 0);     // a tie goes to the competition on screen
+        const g = byClub.get(t.club);
+        if (g) { g.entries.push(t); if (s > g.s) g.s = s; } else byClub.set(t.club, { s, entries: [t] });
+      });
+    }
+    const clubs = Array.from(byClub.values());
+    // inside a club: the competition on screen, then the domestic league before the world list, then the bigger rivalries
+    clubs.forEach(g => g.entries.sort((p, q) => (q.key === ds.key) - (p.key === ds.key) || (p.key === 'world') - (q.key === 'world') || q.total - p.total || p.key.localeCompare(q.key)));
+    if (tokens.length) clubs.sort((p, q) => q.s - p.s || q.entries[0].total - p.entries[0].total || p.entries[0].full.localeCompare(q.entries[0].full));
+    return { clubs, total: clubs.length, tokens };
   }
 
   // bold the letters that matched, keeping the accents of the real name
@@ -1345,24 +1537,27 @@ module.exports = {
 
   function renderCombo(q) {
     const res = searchTeams(q);
-    comboItems = res.items;
-    let html = comboItems.map((t, i) =>
-      '<li role="option" id="teamOpt' + i + '" data-i="' + i + '" data-key="' + t.key + '" aria-selected="false">' + dotHtml(t) +
-      '<span class="nm">' + highlight(t.full, res.tokens) + '</span>' +
-      (t.key !== ds.key ? '<span class="ds">' + esc(t.tab) + '</span>' : (t.rank !== undefined ? '<span class="ds">#' + t.rank + '</span>' : '')) +
-      '</li>').join('');
-    if (!comboItems.length) html = '<li class="hint">No team matches “' + esc(q.trim()) + '”</li>';
-    else if (res.total > comboItems.length) html += '<li class="hint">' + comboItems.length + ' of ' + res.total + ' matches: keep typing</li>';
+    comboClubs = res.clubs;
+    let html = comboClubs.map((g, ci) => {
+      const t = g.entries[0];
+      const browse = !res.tokens.length;                      // the competition on screen needs no button, only the others do
+      return '<li role="option" id="teamOpt' + ci + '" data-c="' + ci + '" aria-selected="false" aria-label="' + esc(t.full + ': ' + g.entries.map(e => e.tab).join(', ')) + '">' +
+        emblemHtml(t, 'e-s') + '<span class="nm">' + highlight(t.full, res.tokens) + '</span>' +
+        '<span class="pills">' + g.entries.map((e, ei) => browse && ei === 0 ? '' : '<span class="pill" data-e="' + ei + '" data-key="' + e.key + '">' + esc(e.tab) + (e.rank !== undefined ? ' <i>#' + e.rank + '</i>' : '') + '</span>').join('') + '</span></li>';
+    }).join('');
+    if (!comboClubs.length) html = '<li class="hint">No team matches “' + esc(q.trim()) + '”</li>';
+    else if (res.total > comboClubs.length) html += '<li class="hint">' + comboClubs.length + ' of ' + res.total + ' matches: keep typing</li>';
     else if (!res.tokens.length) html += '<li class="hint">Type to search all ' + allTeams.length + ' teams</li>';
     teamList.innerHTML = html;
-    comboIndex = comboItems.length ? 0 : -1;
+    comboIndex = comboClubs.length ? 0 : -1; comboPick = 0;
     markCombo();
   }
   function markCombo() {
     let cur = null;
-    teamList.querySelectorAll('li[data-i]').forEach(li => {
-      const on = +li.dataset.i === comboIndex;
+    teamList.querySelectorAll('li[data-c]').forEach(li => {
+      const on = +li.dataset.c === comboIndex;
       li.setAttribute('aria-selected', on); li.classList.toggle('over', on);
+      li.querySelectorAll('.pill').forEach(pl => pl.classList.toggle('over', on && +pl.dataset.e === comboPick));
       if (on) cur = li;
     });
     if (cur) {
@@ -1654,10 +1849,10 @@ module.exports = {
 
   function nodeTip(n) {
     const rs = links.filter(l => l.source === n || l.target === n);
-    if (!rs.length) return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + esc(noRivalText()) + '</div>';
+    if (!rs.length) return '<div class="t-title">' + emblemHtml(n, 'e-s') + esc(n.full) + '</div><div class="t-sub">' + esc(noRivalText()) + '</div>';
     const best = rs.reduce((p, q) => q.weight > p.weight ? q : p);
     const other = best.source === n ? best.target : best.source;
-    return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + ' · strongest: ' + esc(other.name) + ' (' + best.weight + ')</div>';
+    return '<div class="t-title">' + emblemHtml(n, 'e-s') + esc(n.full) + '</div><div class="t-sub">' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + ' · strongest: ' + esc(other.name) + ' (' + best.weight + ')</div>';
   }
   function linkTip(l) {
     return '<div class="t-title">' + esc(pairName(l)) + '</div>' +
@@ -1684,7 +1879,7 @@ module.exports = {
       '<li>Hover a team or a line to explore, click to pin it, drag a team to rearrange (Reset puts it back), scroll to zoom.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>How it works</h2><ul>' +
-      '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals.</li>' +
+      '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals. A club that is in more than one competition has a button for each.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
       '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
@@ -1698,11 +1893,11 @@ module.exports = {
       .map(l => ({ l, other: l.source === n ? l.target : l.source }))
       .sort((p, q) => q.l.weight - p.l.weight || p.other.full.localeCompare(q.other.full));
     return '' +
-      '<div class="club-head">' + dotHtml(n) + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
+      '<div class="club-head">' + emblemHtml(n, 'e-l') + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
       '<div class="muted">' + rankLabel(n) + ' · ' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + '</div></div></div>' +
       (rs.length
         ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-club="' + o.other.id + '" tabindex="0" role="button" aria-label="' + esc(o.other.full) + ', intensity ' + o.l.weight + ' of 10">' +
-            '<div class="r1">' + dotHtml(o.other) + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
+            '<div class="r1">' + emblemHtml(o.other, 'e-s') + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
             '<div class="bar"><i style="width:' + o.l.weight * 10 + '%;background:' + TYPES[o.l.type].color + '"></i></div>' +
             '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p></li>').join('') + '</ul>'
         : '<p class="empty">' + esc(noRivalText()) + ': ' + esc(n.full) + '’s traditional enemies are all outside this list.</p>') +
@@ -1712,7 +1907,7 @@ module.exports = {
 
   function linkHtml(l) {
     return '' +
-      '<div class="club-head">' + dotHtml(l.source) + dotHtml(l.target) + '<div><h2 class="club-name">' + esc(l.source.full) + ' v ' + esc(l.target.full) + '</h2>' +
+      '<div class="club-head">' + emblemHtml(l.source, 'e-m') + '<span class="vs">v</span>' + emblemHtml(l.target, 'e-m') + '<div><h2 class="club-name">' + esc(l.source.full) + ' v ' + esc(l.target.full) + '</h2>' +
       '<div class="muted">' + (l.name ? esc(l.name) + ' · ' : '') + typeLabel(l.type) + '</div></div></div>' +
       '<div class="meter"><div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div><span class="sc">' + l.weight + '<small>/10</small></span></div>' +
       '<p class="note big">' + esc(l.note) + '</p>' +
@@ -1757,11 +1952,14 @@ module.exports = {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!comboOpen) { openCombo(); return; }
-      if (!comboItems.length) return;
-      comboIndex = (comboIndex + (e.key === 'ArrowDown' ? 1 : -1) + comboItems.length) % comboItems.length;
+      if (!comboClubs.length) return;
+      comboIndex = (comboIndex + (e.key === 'ArrowDown' ? 1 : -1) + comboClubs.length) % comboClubs.length; comboPick = 0;
       markCombo();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const m = comboIndex >= 0 ? comboClubs[comboIndex].entries.length : 0;      // choose the competition
+      if (comboOpen && m > 1) { e.preventDefault(); comboPick = (comboPick + (e.key === 'ArrowRight' ? 1 : -1) + m) % m; markCombo(); }
     } else if (e.key === 'Enter') {
-      if (comboOpen && comboItems.length) { e.preventDefault(); pickTeam(comboItems[Math.max(0, comboIndex)]); }
+      if (comboOpen && comboClubs.length) { e.preventDefault(); pickTeam(comboClubs[Math.max(0, comboIndex)].entries[comboPick]); }
     } else if (e.key === 'Escape') {
       if (comboOpen) { e.preventDefault(); closeCombo(); } else teamSearch.blur();
     } else if (e.key === 'Tab') closeCombo();
@@ -1769,12 +1967,16 @@ module.exports = {
   teamSearch.addEventListener('blur', () => { syncSearch(); closeCombo(); });
   teamList.addEventListener('pointerdown', e => { if (e.target.closest('li')) e.preventDefault(); });   // keep the focus in the box until the click lands
   teamList.addEventListener('click', e => {
-    const li = e.target.closest('li[data-i]');
-    if (li) pickTeam(comboItems[+li.dataset.i]);
+    const li = e.target.closest('li[data-c]');
+    if (!li) return;
+    const pill = e.target.closest('.pill');
+    pickTeam(comboClubs[+li.dataset.c].entries[pill ? +pill.dataset.e : comboPick]);
   });
   teamList.addEventListener('pointermove', e => {
-    const li = e.target.closest('li[data-i]');
-    if (li && +li.dataset.i !== comboIndex) { comboIndex = +li.dataset.i; markCombo(); }
+    const li = e.target.closest('li[data-c]');
+    if (!li) return;
+    const pill = e.target.closest('.pill'), ci = +li.dataset.c, ei = pill ? +pill.dataset.e : 0;
+    if (ci !== comboIndex || ei !== comboPick) { comboIndex = ci; comboPick = ei; markCombo(); }
   });
   teamClear.addEventListener('click', () => {
     teamSearch.value = '';

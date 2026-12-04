@@ -12,7 +12,10 @@ const files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort();
 const order = ['epl', 'laliga', 'ligue1', 'bundesliga', 'seriea', 'argentina', 'brasileirao', 'world', 'nations'];
 const datasets = files.map(f => require(path.join(dir, f))).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 
+const FLAGS = require(path.join(__dirname, '..', 'src', 'flags.js'));
 const TYPES = ['derby', 'historic', 'modern'];
+const PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'band', 'belt'];
+const flagsUsed = new Set();
 const HEX = /^#[0-9a-fA-F]{6}$/;
 let errors = 0, warnings = 0;
 const fail = (ds, msg) => { errors++; console.error('  ERROR  ' + ds.key + ': ' + msg); };
@@ -46,6 +49,14 @@ for (const ds of datasets) {
     if (!Array.isArray(n.outside)) fail(ds, n.id + ' outside must be an array');
     (n.outside || []).forEach(o => { if (names.has(o)) fail(ds, n.id + ' lists ' + o + ' as an outside rival, but it is in the dataset'); });
     if (n.rank !== undefined && n.rank !== ds.nodes.indexOf(n) + 1) fail(ds, n.id + ' rank ' + n.rank + ' is out of order');
+    if (n.aka !== undefined && (!Array.isArray(n.aka) || !n.aka.length || n.aka.some(a => typeof a !== 'string' || !a.trim()) || new Set(n.aka).size !== n.aka.length)) fail(ds, n.id + ' aka must be a list of distinct, non-empty names');
+    if (n.pattern !== undefined && !PATTERNS.includes(n.pattern)) fail(ds, n.id + ' unknown pattern ' + n.pattern);
+    if (n.pc !== undefined && !HEX.test(n.pc)) fail(ds, n.id + ' bad pattern colour ' + n.pc);
+    for (const f of ['club', 'logo']) if (n[f] !== undefined && (typeof n[f] !== 'string' || !n[f])) fail(ds, n.id + ' bad ' + f);
+    if (ds.nation) {
+      if (typeof FLAGS[n.id] !== 'string' || !FLAGS[n.id].startsWith('<svg ')) fail(ds, n.id + ' has no flag in src/flags.js');
+      else flagsUsed.add(n.id);
+    }
   }
 
   const pairs = new Set();
@@ -77,6 +88,7 @@ for (const ds of datasets) {
   );
 }
 
+Object.keys(FLAGS).forEach(k => { if (!flagsUsed.has(k)) { errors++; console.error('  ERROR  flags: ' + k + ' is not used by any national team'); } });
 if (datasets.length !== order.length) { errors++; console.error('  ERROR  expected ' + order.length + ' datasets, found ' + datasets.length); }
 console.log('\n' + datasets.reduce((s, d) => s + d.nodes.length, 0) + ' teams, ' + datasets.reduce((s, d) => s + d.links.length, 0) + ' rivalries in ' + datasets.length + ' datasets.');
 console.log(errors ? '\nFAILED: ' + errors + ' error(s), ' + warnings + ' warning(s)' : '\nOK: no errors' + (warnings ? ', ' + warnings + ' warning(s)' : ''));

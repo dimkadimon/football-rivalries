@@ -39,7 +39,7 @@
      =================================================================== */
   function buildGraph(key) {
     ds = DATASETS.find(d => d.key === key) || DATASETS[0];
-    nodes = ds.nodes.map(c => Object.assign({}, c, { total: 0, degree: 0, x: 0, y: 0, vx: 0, vy: 0, pinned: false }));
+    nodes = ds.nodes.map(c => Object.assign({}, c, { total: 0, degree: 0, x: 0, y: 0, vx: 0, vy: 0, pinned: false, nation: !!ds.nation }));
     nodeById = {};
     nodes.forEach(n => { nodeById[n.id] = n; });
     links = ds.links.map((r, i) => {
@@ -49,6 +49,10 @@
       return { id: i, source: s, target: t, weight: r.w, type: r.type, name: r.name || '', note: r.note };
     });
     nodes.forEach(n => { n.baseR = 17 + n.total * 0.16; n.r = n.baseR; });
+    nodes.forEach(n => {
+      const look = clubLook[n.club || fold(n.full)] || {};
+      n.pattern = look.pattern; n.pc = look.pc; n.logo = look.logo;
+    });
   }
 
   /* ===================================================================
@@ -80,7 +84,41 @@
     return e;
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const dotHtml = c => '<span class="dot" style="background:' + c.color + ';border-color:' + c.ring + '"></span>';
+  // emblem of a team: its flag for a national team, a crest in the club's colours for a club
+  let emblemSeq = 0;
+  const SHIELD = 'M3 2.5H37V21C37 32.5 29.5 39.5 20 43.5C10.5 39.5 3 32.5 3 21Z';
+  const rect = (x, y, w, h, fill) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"/>';
+  const luminance = c => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
+    return m ? (0.2126 * parseInt(m[1], 16) + 0.7152 * parseInt(m[2], 16) + 0.0722 * parseInt(m[3], 16)) / 255 : 0;
+  };
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const inkOn = (band, ink) => [ink, '#111111', '#ffffff'].reduce((best, c) => contrast(c, band) > contrast(best, band) ? c : best);
+
+  // a shield in the club's colours: an optional kit pattern (stripes, hoops, halves, sash, band, belt) and the code on a band
+  function crestSvg(n) {
+    const id = 'crestClip' + (++emblemSeq), pc = n.pc || n.ring, p = n.pattern || 'plain';
+    let art = '';
+    if (p === 'stripes') art = rect(3, 0, 6, 46, pc) + rect(15, 0, 6, 46, pc) + rect(27, 0, 6, 46, pc);
+    else if (p === 'hoops') art = rect(0, 5, 40, 6, pc) + rect(0, 17, 40, 6, pc) + rect(0, 29, 40, 6, pc);
+    else if (p === 'halves') art = rect(20, 0, 20, 46, pc);
+    else if (p === 'sash') art = '<path d="M-7.43-2.94L-.57-8.66L47.43 48.94L40.57 54.66Z" fill="' + pc + '"/>';
+    else if (p === 'band') art = rect(14.4, 0, 11.2, 46, '#ffffff') + rect(16, 0, 8, 46, pc);
+    const band = p === 'belt' ? pc : n.color;
+    const edges = p === 'belt' ? '' : rect(0, 16.5, 40, 1, n.ring) + rect(0, 26.5, 40, 1, n.ring);
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 46" aria-hidden="true" focusable="false">' +
+      '<clipPath id="' + id + '"><path d="' + SHIELD + '"/></clipPath>' +
+      '<path d="' + SHIELD + '" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="4.6"/>' +
+      '<g clip-path="url(#' + id + ')">' + rect(0, 0, 40, 46, n.color) + art + rect(0, 16.5, 40, 11, band) + edges + '</g>' +
+      '<path d="' + SHIELD + '" fill="none" stroke="' + n.ring + '" stroke-width="2.4"/>' +
+      '<text x="20" y="22.3" text-anchor="middle" dominant-baseline="central" font-size="11.5" font-weight="800" fill="' + inkOn(band, n.ink) + '">' + esc(n.id) + '</text></svg>';
+  }
+  function emblemHtml(n, size) {
+    if (n.logo) return '<img class="emblem ' + size + '" src="' + esc(n.logo) + '" alt="">';
+    const flag = n.nation ? FLAGS[n.id] : null;
+    if (flag) return '<span class="emblem flag ' + size + '" style="width:calc(var(--e) * ' + (+(/viewBox="0 0 (\d+) 40"/.exec(flag) || [0, 60])[1] / 40).toFixed(3) + ')">' + flag + '</span>';
+    return '<span class="emblem crest ' + size + '" style="width:calc(var(--e) * 0.87)">' + crestSvg(n) + '</span>';
+  }
   const badgeHtml = t => '<span class="badge ' + t + '">' + typeLabel(t) + '</span>';
   const pairName = l => l.source.name + ' v ' + l.target.name;
 
@@ -148,21 +186,36 @@
   }
 
   // competition tabs and the team search index are built once, from all datasets
-  let allTeams = [];
+  let allTeams = [], clubLook = {};
   function buildPickers() {
     tabsEl.innerHTML = DATASETS.map(d => '<button class="tab" data-key="' + d.key + '" aria-pressed="false">' + esc(d.tab) + '</button>').join('');
     allTeams = [];
     DATASETS.forEach(d => {
-      const list = d.nodes.slice();
-      if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
       const totals = {};
       d.links.forEach(l => { totals[l.a] = (totals[l.a] || 0) + l.w; totals[l.b] = (totals[l.b] || 0) + l.w; });
+      const list = d.nodes.slice();
+      if (list[0].rank !== undefined) list.sort((a, b) => a.rank - b.rank); else list.sort((a, b) => a.full.localeCompare(b.full));
       list.forEach(n => allTeams.push({
-        key: d.key, tab: d.tab, id: n.id, full: n.full, color: n.color, ring: n.ring, rank: n.rank, total: totals[n.id] || 0,
-        fname: fold(n.full), fid: fold(n.id),
-        hay: fold(n.full + ' ' + n.name + ' ' + n.id + ' ' + (n.region || '') + ' ' + d.tab),
-        fwords: fold(n.full + ' ' + n.name).split(/[^a-z0-9]+/).filter(Boolean)   // for abbreviations: "man u" -> Manchester United
+        key: d.key, tab: d.tab, id: n.id, full: n.full, region: n.region, color: n.color, ring: n.ring, rank: n.rank, total: totals[n.id] || 0,
+        nation: !!d.nation, pattern: n.pattern, pc: n.pc, logo: n.logo,
+        club: n.club || fold(n.full),                 // the same club has the same full name in every competition
+        own: [n.full, n.name].concat(n.aka || [])
       }));
+    });
+    // a club that appears in several competitions can be found by every name it has in any of them
+    const byClub = {};
+    allTeams.forEach(t => { (byClub[t.club] = byClub[t.club] || []).push(t); });
+    allTeams.forEach(t => {
+      const names = new Set();
+      byClub[t.club].forEach(o => o.own.forEach(nm => names.add(fold(nm))));
+      t.names = Array.from(names);
+      t.hay = fold([t.full, t.name, t.id, t.region, t.tab].concat(t.aka || [], t.names).join(' '));
+    });
+    // and it looks the same in each of them: the crest pattern and any logo are shared
+    clubLook = {};
+    Object.keys(byClub).forEach(c => {
+      const styled = byClub[c].find(t => t.pattern), logo = byClub[c].find(t => t.logo);
+      clubLook[c] = { pattern: styled && styled.pattern, pc: styled && styled.pc, logo: logo && logo.logo };
     });
   }
 
@@ -181,8 +234,8 @@
   }
 
   /* ---- team search: type part of a name, a three-letter code, a city or a competition to find any team ---- */
-  let comboOpen = false, comboItems = [], comboIndex = -1;
-  const FOLD = { 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'æ': 'ae', 'œ': 'oe', '’': "'", '‘': "'", '–': '-', '—': '-' };
+  let comboOpen = false, comboClubs = [], comboIndex = -1, comboPick = 0;
+  const FOLD = { 'ß': 'ss', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'æ': 'ae', 'œ': 'oe', '&': 'and', '’': "'", '‘': "'", '–': '-', '—': '-' };
   const foldChar = c => FOLD[c] || c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fold = s => Array.from(String(s), foldChar).join('');          // "São Paulo" -> "sao paulo", "Köln" -> "koln"
 
@@ -193,30 +246,13 @@
     teamClear.hidden = !teamSearch.value;
   }
 
-  // best matches first: exact, then names that start with the words, then the earliest hit
-  function searchTeams(q) {
-    const tokens = fold(q).split(/\s+/).filter(Boolean);
-    if (!tokens.length) {
-      const mine = allTeams.filter(t => t.key === ds.key);
-      return { items: mine, total: mine.length, tokens };
-    }
-    const whole = tokens.join(' '), scored = [];
-    allTeams.forEach(t => {
-      let pos = Infinity;
-      for (const tok of tokens) { const i = t.hay.indexOf(tok); if (i < 0) return; if (i < pos) pos = i; }
-      let s = -Math.min(pos, 80) * 0.25;
-      if (t.fname === whole || t.fid === whole) s += 100;
-      else if (t.fname.startsWith(whole) || t.fid.startsWith(whole)) s += 60;
-      else if (t.fname.includes(whole)) s += 45;
-      else if (abbreviates(t.fwords, tokens)) s += 40;                // each word of the query starts a later word of the name
-      else if (t.fid.startsWith(tokens[0])) s += 20;
-      if (t.key === ds.key) s += 6;                                     // a tie goes to the competition on screen
-      scored.push({ t, s });
-    });
-    scored.sort((p, q) => q.s - p.s || q.t.total - p.t.total || p.t.full.localeCompare(q.t.full));   // then the bigger clubs
-    return { items: scored.slice(0, 40).map(o => o.t), total: scored.length, tokens };
+  // how well a name fits the query: exact, then a prefix, then a whole phrase, then an abbreviation
+  function nameScore(f, tokens, whole) {
+    if (f === whole) return 100;
+    if (f.startsWith(whole)) return 60;
+    if (f.includes(whole)) return 45;
+    return abbreviates(f.split(/[^a-z0-9]+/).filter(Boolean), tokens) ? 40 : 0;
   }
-
   // "man u" abbreviates "Manchester United", "man c" does not
   function abbreviates(words, tokens) {
     let from = 0;
@@ -227,6 +263,37 @@
       from = k + 1;
     }
     return true;
+  }
+
+  // clubs that match, best first; each one comes with every competition it appears in
+  function searchTeams(q) {
+    const tokens = fold(q).split(/\s+/).filter(Boolean);
+    const byClub = new Map();
+    if (!tokens.length) {
+      // nothing typed: the teams of the competition on screen, in its own order
+      allTeams.forEach(t => {
+        if (t.key !== ds.key) return;
+        const g = byClub.get(t.club);
+        if (g) g.entries.push(t); else byClub.set(t.club, { s: 0, entries: [t] });
+      });
+      byClub.forEach(g => { allTeams.forEach(t => { if (t.club === g.entries[0].club && t.key !== ds.key) g.entries.push(t); }); });
+    } else {
+      const whole = tokens.join(' ');
+      allTeams.forEach(t => {
+        let pos = Infinity;
+        for (const tok of tokens) { const i = t.hay.indexOf(tok); if (i < 0) return; if (i < pos) pos = i; }
+        let best = 0;
+        t.names.forEach(f => { const v = nameScore(f, tokens, whole); if (v > best) best = v; });
+        const s = best - Math.min(pos, 80) * 0.25 + (t.key === ds.key ? 6 : 0);     // a tie goes to the competition on screen
+        const g = byClub.get(t.club);
+        if (g) { g.entries.push(t); if (s > g.s) g.s = s; } else byClub.set(t.club, { s, entries: [t] });
+      });
+    }
+    const clubs = Array.from(byClub.values());
+    // inside a club: the competition on screen, then the domestic league before the world list, then the bigger rivalries
+    clubs.forEach(g => g.entries.sort((p, q) => (q.key === ds.key) - (p.key === ds.key) || (p.key === 'world') - (q.key === 'world') || q.total - p.total || p.key.localeCompare(q.key)));
+    if (tokens.length) clubs.sort((p, q) => q.s - p.s || q.entries[0].total - p.entries[0].total || p.entries[0].full.localeCompare(q.entries[0].full));
+    return { clubs, total: clubs.length, tokens };
   }
 
   // bold the letters that matched, keeping the accents of the real name
@@ -252,24 +319,27 @@
 
   function renderCombo(q) {
     const res = searchTeams(q);
-    comboItems = res.items;
-    let html = comboItems.map((t, i) =>
-      '<li role="option" id="teamOpt' + i + '" data-i="' + i + '" data-key="' + t.key + '" aria-selected="false">' + dotHtml(t) +
-      '<span class="nm">' + highlight(t.full, res.tokens) + '</span>' +
-      (t.key !== ds.key ? '<span class="ds">' + esc(t.tab) + '</span>' : (t.rank !== undefined ? '<span class="ds">#' + t.rank + '</span>' : '')) +
-      '</li>').join('');
-    if (!comboItems.length) html = '<li class="hint">No team matches “' + esc(q.trim()) + '”</li>';
-    else if (res.total > comboItems.length) html += '<li class="hint">' + comboItems.length + ' of ' + res.total + ' matches: keep typing</li>';
+    comboClubs = res.clubs;
+    let html = comboClubs.map((g, ci) => {
+      const t = g.entries[0];
+      const browse = !res.tokens.length;                      // the competition on screen needs no button, only the others do
+      return '<li role="option" id="teamOpt' + ci + '" data-c="' + ci + '" aria-selected="false" aria-label="' + esc(t.full + ': ' + g.entries.map(e => e.tab).join(', ')) + '">' +
+        emblemHtml(t, 'e-s') + '<span class="nm">' + highlight(t.full, res.tokens) + '</span>' +
+        '<span class="pills">' + g.entries.map((e, ei) => browse && ei === 0 ? '' : '<span class="pill" data-e="' + ei + '" data-key="' + e.key + '">' + esc(e.tab) + (e.rank !== undefined ? ' <i>#' + e.rank + '</i>' : '') + '</span>').join('') + '</span></li>';
+    }).join('');
+    if (!comboClubs.length) html = '<li class="hint">No team matches “' + esc(q.trim()) + '”</li>';
+    else if (res.total > comboClubs.length) html += '<li class="hint">' + comboClubs.length + ' of ' + res.total + ' matches: keep typing</li>';
     else if (!res.tokens.length) html += '<li class="hint">Type to search all ' + allTeams.length + ' teams</li>';
     teamList.innerHTML = html;
-    comboIndex = comboItems.length ? 0 : -1;
+    comboIndex = comboClubs.length ? 0 : -1; comboPick = 0;
     markCombo();
   }
   function markCombo() {
     let cur = null;
-    teamList.querySelectorAll('li[data-i]').forEach(li => {
-      const on = +li.dataset.i === comboIndex;
+    teamList.querySelectorAll('li[data-c]').forEach(li => {
+      const on = +li.dataset.c === comboIndex;
       li.setAttribute('aria-selected', on); li.classList.toggle('over', on);
+      li.querySelectorAll('.pill').forEach(pl => pl.classList.toggle('over', on && +pl.dataset.e === comboPick));
       if (on) cur = li;
     });
     if (cur) {
@@ -561,10 +631,10 @@
 
   function nodeTip(n) {
     const rs = links.filter(l => l.source === n || l.target === n);
-    if (!rs.length) return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + esc(noRivalText()) + '</div>';
+    if (!rs.length) return '<div class="t-title">' + emblemHtml(n, 'e-s') + esc(n.full) + '</div><div class="t-sub">' + esc(noRivalText()) + '</div>';
     const best = rs.reduce((p, q) => q.weight > p.weight ? q : p);
     const other = best.source === n ? best.target : best.source;
-    return '<div class="t-title">' + dotHtml(n) + esc(n.full) + '</div><div class="t-sub">' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + ' · strongest: ' + esc(other.name) + ' (' + best.weight + ')</div>';
+    return '<div class="t-title">' + emblemHtml(n, 'e-s') + esc(n.full) + '</div><div class="t-sub">' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + ' · strongest: ' + esc(other.name) + ' (' + best.weight + ')</div>';
   }
   function linkTip(l) {
     return '<div class="t-title">' + esc(pairName(l)) + '</div>' +
@@ -591,7 +661,7 @@
       '<li>Hover a team or a line to explore, click to pin it, drag a team to rearrange (Reset puts it back), scroll to zoom.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>How it works</h2><ul>' +
-      '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals.</li>' +
+      '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals. A club that is in more than one competition has a button for each.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
       '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
@@ -605,11 +675,11 @@
       .map(l => ({ l, other: l.source === n ? l.target : l.source }))
       .sort((p, q) => q.l.weight - p.l.weight || p.other.full.localeCompare(q.other.full));
     return '' +
-      '<div class="club-head">' + dotHtml(n) + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
+      '<div class="club-head">' + emblemHtml(n, 'e-l') + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
       '<div class="muted">' + rankLabel(n) + ' · ' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + '</div></div></div>' +
       (rs.length
         ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-club="' + o.other.id + '" tabindex="0" role="button" aria-label="' + esc(o.other.full) + ', intensity ' + o.l.weight + ' of 10">' +
-            '<div class="r1">' + dotHtml(o.other) + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
+            '<div class="r1">' + emblemHtml(o.other, 'e-s') + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
             '<div class="bar"><i style="width:' + o.l.weight * 10 + '%;background:' + TYPES[o.l.type].color + '"></i></div>' +
             '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p></li>').join('') + '</ul>'
         : '<p class="empty">' + esc(noRivalText()) + ': ' + esc(n.full) + '’s traditional enemies are all outside this list.</p>') +
@@ -619,7 +689,7 @@
 
   function linkHtml(l) {
     return '' +
-      '<div class="club-head">' + dotHtml(l.source) + dotHtml(l.target) + '<div><h2 class="club-name">' + esc(l.source.full) + ' v ' + esc(l.target.full) + '</h2>' +
+      '<div class="club-head">' + emblemHtml(l.source, 'e-m') + '<span class="vs">v</span>' + emblemHtml(l.target, 'e-m') + '<div><h2 class="club-name">' + esc(l.source.full) + ' v ' + esc(l.target.full) + '</h2>' +
       '<div class="muted">' + (l.name ? esc(l.name) + ' · ' : '') + typeLabel(l.type) + '</div></div></div>' +
       '<div class="meter"><div class="bar"><i style="width:' + l.weight * 10 + '%;background:' + TYPES[l.type].color + '"></i></div><span class="sc">' + l.weight + '<small>/10</small></span></div>' +
       '<p class="note big">' + esc(l.note) + '</p>' +
@@ -664,11 +734,14 @@
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!comboOpen) { openCombo(); return; }
-      if (!comboItems.length) return;
-      comboIndex = (comboIndex + (e.key === 'ArrowDown' ? 1 : -1) + comboItems.length) % comboItems.length;
+      if (!comboClubs.length) return;
+      comboIndex = (comboIndex + (e.key === 'ArrowDown' ? 1 : -1) + comboClubs.length) % comboClubs.length; comboPick = 0;
       markCombo();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const m = comboIndex >= 0 ? comboClubs[comboIndex].entries.length : 0;      // choose the competition
+      if (comboOpen && m > 1) { e.preventDefault(); comboPick = (comboPick + (e.key === 'ArrowRight' ? 1 : -1) + m) % m; markCombo(); }
     } else if (e.key === 'Enter') {
-      if (comboOpen && comboItems.length) { e.preventDefault(); pickTeam(comboItems[Math.max(0, comboIndex)]); }
+      if (comboOpen && comboClubs.length) { e.preventDefault(); pickTeam(comboClubs[Math.max(0, comboIndex)].entries[comboPick]); }
     } else if (e.key === 'Escape') {
       if (comboOpen) { e.preventDefault(); closeCombo(); } else teamSearch.blur();
     } else if (e.key === 'Tab') closeCombo();
@@ -676,12 +749,16 @@
   teamSearch.addEventListener('blur', () => { syncSearch(); closeCombo(); });
   teamList.addEventListener('pointerdown', e => { if (e.target.closest('li')) e.preventDefault(); });   // keep the focus in the box until the click lands
   teamList.addEventListener('click', e => {
-    const li = e.target.closest('li[data-i]');
-    if (li) pickTeam(comboItems[+li.dataset.i]);
+    const li = e.target.closest('li[data-c]');
+    if (!li) return;
+    const pill = e.target.closest('.pill');
+    pickTeam(comboClubs[+li.dataset.c].entries[pill ? +pill.dataset.e : comboPick]);
   });
   teamList.addEventListener('pointermove', e => {
-    const li = e.target.closest('li[data-i]');
-    if (li && +li.dataset.i !== comboIndex) { comboIndex = +li.dataset.i; markCombo(); }
+    const li = e.target.closest('li[data-c]');
+    if (!li) return;
+    const pill = e.target.closest('.pill'), ci = +li.dataset.c, ei = pill ? +pill.dataset.e : 0;
+    if (ci !== comboIndex || ei !== comboPick) { comboIndex = ci; comboPick = ei; markCombo(); }
   });
   teamClear.addEventListener('click', () => {
     teamSearch.value = '';

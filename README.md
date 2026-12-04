@@ -26,11 +26,12 @@ Nine datasets are included:
 
 1. Open `index.html` in any modern browser (double-click it, or serve the folder with any static server).
 2. Pick a competition from the tabs at the top.
-3. Type a team name in the **Team** box (press `/` to jump to it from anywhere). It searches all 206 teams as you type: part of a name, a three-letter code, a city or a competition, with or without accents, and abbreviations such as “man u”. Use the arrow keys and Enter, or click a result. The team and its rivals are highlighted, everything else fades, and the side panel lists every rivalry with a short note. Picking a team from another competition switches to it.
-4. Hover a team or a line to preview it, click to pin it, drag a team to rearrange the picture, scroll or pinch to zoom, drag the background to pan.
-5. Use **Min intensity** and the three colour chips to hide the rivalries you are not interested in.
-6. Switch between the **Force** and **Geography** layouts.
-7. **Fit** re-centres the picture, **Reset** puts everything back (filters, layout, dragged teams), **Export PNG** saves a 2× image of the current view with a title and a legend.
+3. Type a team name in the **Team** box (press `/` to jump to it from anywhere). It searches all 206 teams as you type: part of a name, a three-letter code, a city or a competition, with or without accents, and abbreviations such as “man u”. A club that is in more than one competition (Inter Milan, for example, is in both Serie A and World clubs) has a button for each: click the one you want, or use the left and right arrow keys to choose it. The team and its rivals are highlighted, everything else fades, and the side panel lists every rivalry with a short note. Picking a team from another competition switches to it.
+4. Click a team to see its description: national teams show their flag and clubs show a crest in the club’s colours.
+5. Hover a team or a line to preview it, click to pin it, drag a team to rearrange the picture, scroll or pinch to zoom, drag the background to pan.
+6. Use **Min intensity** and the three colour chips to hide the rivalries you are not interested in.
+7. Switch between the **Force** and **Geography** layouts.
+8. **Fit** re-centres the picture, **Reset** puts everything back (filters, layout, dragged teams), **Export PNG** saves a 2× image of the current view with a title and a legend.
 
 The address bar follows the competition (`index.html#bundesliga`), so you can link to one and use the browser’s Back button to return to the previous one.
 
@@ -49,8 +50,12 @@ module.exports = {
   unit: 'club', unitPlural: 'clubs',
   typeLabels: { derby: 'Local derby', historic: 'Historic', modern: 'Modern' },
   source: '…', about: ['…', '…'],      // side panel text
+  nation: true,                        // only for national teams: they show a flag instead of a crest
   nodes: [ { id: 'RMA', name: 'Real Madrid', full: 'Real Madrid',
              color: '#FFFFFF', ring: '#00529F', ink: '#0B1E3A',   // node fill, outline, code colour
+             pattern: 'sash', pc: '#00529F',                      // optional kit pattern for the crest: stripes, hoops, halves, sash, band, belt
+             aka: ['Real Madrid CF'],                             // optional other names for the search
+             club: 'real-madrid',                                 // optional: links the same club across datasets
              lat: 40.4531, lon: -3.6883,                           // stadium, or capital city for nations
              region: 'Community of Madrid',
              outside: ['…'] } ],                                 // rivals not in this dataset
@@ -59,7 +64,9 @@ module.exports = {
 };
 ```
 
-`tools/validate-data.js` checks every dataset (unique ids, known teams, no duplicate pairs, weights 1–10, valid types, notes present, colours and coordinates well formed) and `tools/build.js` inlines the data and the application into `index.html`.
+`tools/validate-data.js` checks every dataset (unique ids, known teams, no duplicate pairs, weights 1–10, valid types, notes present, colours and coordinates well formed, a flag for every national team) and `tools/build.js` inlines the data, the flags (`src/flags.js`) and the application into `index.html`.
+
+The emblems are inline SVG, so the page still makes no network requests: national teams show their flag and clubs show a generated crest in their kit colours. A club that has a real logo file can show it by setting `logo` to a data URI on its node.
 
 ### Graph model
 
@@ -94,7 +101,7 @@ The filters are a minimum intensity and one toggle per rivalry type. Changing ei
 
 ### Side panel
 
-With nothing selected the panel lists the twelve biggest rivalries, explains how to read the graph and describes the dataset. With a team selected it lists that team’s rivalries (strongest first, each with its note) and its rivals outside the dataset. With a rivalry selected it shows the note, an intensity meter and buttons to jump to either team. Every list item is clickable and keyboard-focusable.
+With nothing selected the panel lists the twelve biggest rivalries, explains how to read the graph and describes the dataset. With a team selected it lists that team’s rivalries (strongest first, each with its note) and its rivals outside the dataset. With a rivalry selected it shows the note, an intensity meter and buttons to jump to either team. Every list item is clickable and keyboard-focusable. The emblem of each team (its flag, or its crest) appears beside its name in the panel, in the hover tooltip and in the search results.
 
 ### Export
 
@@ -115,6 +122,7 @@ index.html            the built, self-contained visualiser (generated)
 src/template.html     page structure and styles
 src/app.js            application code
 src/data/*.js         one file per dataset
+src/flags.js          inline SVG flags of the national teams
 tools/build.js        inlines src/ into index.html
 tools/validate-data.js  data checks
 tools/smoke-test.js   browser test of the built page (optional, needs Playwright)
