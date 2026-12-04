@@ -136,7 +136,11 @@ const check = (name, ok, extra) => {
   const rival = await page.textContent('.rival .nm');
   await page.click('.rival');
   await page.waitForTimeout(150);
-  check('clicking a rival selects it', (await page.textContent('.club-name')) === rival, rival);
+  check('clicking a rival opens the rivalry, not the other team', (await page.textContent('.club-name')).includes(' v ') && (await page.textContent('.club-name')).includes(rival) && (await page.$$('#panelBody .h2h')).length === 1 && (await page.$$eval('#graph .llabel.show', e => e.length)) === 1, await page.textContent('.club-name'));
+  const teamButtons = await page.$$eval('#panelBody .card-actions .btn', els => els.map(e => e.textContent));
+  await page.click('#panelBody .card-actions .btn:text-is("' + rival + '")');
+  await page.waitForTimeout(150);
+  check('the rivalry panel has a button for each team', teamButtons.length === 2 && teamButtons.includes(rival) && (await page.textContent('.club-name')) === rival && (await page.$$('#panelBody .rival')).length > 0, teamButtons.join(' | '));
   await page.click('#clearSel');
   await page.click('.toplist li');
   await page.waitForTimeout(150);

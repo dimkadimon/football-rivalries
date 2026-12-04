@@ -767,7 +767,7 @@
       '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals. A club that is in more than one competition has a button for each.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
       '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams, on an outline of the map. The outline is schematic, stretched to fit the window, and teams are nudged apart so they do not overlap.</li>' +
-      '<li>Select a rivalry (a line, or a row in <b>Biggest rivalries</b>) for its story and, where a public match record has it, the head-to-head record of the two teams: league, cups and European ties, and the year they first met.</li>' +
+      '<li>Select a rivalry (a line, a rival in a team’s list, or a row in <b>Biggest rivalries</b>) for its story and, where a public match record has it, the head-to-head record of the two teams: league, cups and European ties, and the year they first met.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>About this dataset</h2>' + ds.about.map(p => '<p>' + esc(p) + '</p>').join('') +
@@ -782,7 +782,7 @@
       '<div class="club-head">' + emblemHtml(n, 'e-l') + '<div><h2 class="club-name">' + esc(n.full) + '</h2>' +
       '<div class="muted">' + rankLabel(n) + ' · ' + rs.length + (rs.length === 1 ? ' rivalry' : ' rivalries') + '</div></div></div>' +
       (rs.length
-        ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-club="' + o.other.id + '" tabindex="0" role="button" aria-label="' + esc(o.other.full) + ', intensity ' + o.l.weight + ' of 10">' +
+        ? '<ul class="rivals">' + rs.map(o => '<li class="rival" data-link="' + o.l.id + '" tabindex="0" role="button" aria-label="' + esc(n.full + ' v ' + o.other.full + ', intensity ' + o.l.weight + ' of 10, ' + typeLabel(o.l.type)) + '">' +
             '<div class="r1">' + emblemHtml(o.other, 'e-s') + '<span class="nm">' + esc(o.other.full) + '</span>' + badgeHtml(o.l.type) + '<span class="sc">' + o.l.weight + '</span></div>' +
             '<div class="bar"><i style="width:' + o.l.weight * 10 + '%;background:' + TYPES[o.l.type].color + '"></i></div>' +
             '<p class="note">' + (o.l.name ? '<b>' + esc(o.l.name) + '.</b> ' : '') + esc(o.l.note) + '</p>' + h2hMini(n, o.other, o.l) + '</li>').join('') + '</ul>'
