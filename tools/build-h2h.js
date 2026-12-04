@@ -4,64 +4,46 @@
  *
  * Sources (downloaded by tools/fetch-h2h.js, not stored in the repository):
  *   - International matches, 1872 to today: martj42/international_results (results.csv)
+ *   - English clubs, every competition: 11v11.com
+ *   - Clubs of Spain, Germany, Italy, France, Argentina and Brazil, and pairings between
+ *     two European leagues, every competition: Transfermarkt
  *   - League matches, 1993-94 to 2026-27: football-data.co.uk, top division of England
- *     (E0), Spain (SP1), Germany (D1), Italy (I1) and France (F1)
+ *     (E0), Spain (SP1), Germany (D1), Italy (I1) and France (F1). Only used for a pairing
+ *     the two all-competitions sites do not have, and then the record says so.
  *
  * Usage (from the repository root):
  *   node tools/fetch-h2h.js /tmp/h2h-src
  *   node tools/build-h2h.js /tmp/h2h-src
  *
- * A record is only produced for a rivalry when both teams appear in the same source.
- * Every season file is checked to be a complete double round robin before it is used
- * (the 2019-20 Ligue 1 season, stopped early, is the one exception), so a truncated
- * download can never silently shorten a record. The output is checked in, so this
- * only needs to be re-run to add a competition or refresh the records.
+ * What is counted
+ *   - The matches in the sources' lists: league, cup and European ties. Neither site lists
+ *     friendlies (the one exception is the Premier League Asia Trophy on three 11v11 pages,
+ *     which 11v11 counts and so does this record).
+ *   - A match is a win, a draw or a loss by its score after extra time. A cup tie decided
+ *     on penalties is a draw, as in the official record of the match (11v11 and
+ *     Transfermarkt give it to the winner of the shoot-out); the goals are the goals of the
+ *     match itself.
+ *
+ * The output is checked in, so this only needs to be re-run to add a competition or
+ * refresh the records.
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { datasets, pairKey, LEAGUES, ALL_COMPETITIONS, rivalries, pairings } = require('./h2h-config.js');
 
 const dir = process.argv[2];
 if (!dir) { console.error('Usage: node tools/build-h2h.js <folder written by tools/fetch-h2h.js>'); process.exit(2); }
 
-const datasets = {};
-fs.readdirSync(path.join(__dirname, '..', 'src', 'data')).filter(f => f.endsWith('.js')).forEach(f => {
-  const ds = require(path.join(__dirname, '..', 'src', 'data', f));
-  datasets[ds.key] = ds;
-});
-const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const clubKey = n => n.club || fold(n.full);          // the same club has the same key in every dataset
-
-// team names used by football-data.co.uk, per competition -> dataset id
-const LEAGUES = {
-  E0: {
-    key: 'epl', name: 'Premier League',
-    names: { Arsenal: 'ARS', 'Aston Villa': 'AVL', Bournemouth: 'BOU', Brentford: 'BRE', Brighton: 'BHA', Chelsea: 'CHE', Coventry: 'COV', 'Crystal Palace': 'CRY', Everton: 'EVE', Fulham: 'FUL', Hull: 'HUL', Ipswich: 'IPS', Leeds: 'LEE', Liverpool: 'LIV', 'Man City': 'MCI', 'Man United': 'MUN', Newcastle: 'NEW', "Nott'm Forest": 'NFO', Sunderland: 'SUN', Tottenham: 'TOT' }
-  },
-  SP1: {
-    key: 'laliga', name: 'La Liga',
-    names: { 'Ath Bilbao': 'ATH', 'Ath Madrid': 'ATM', Osasuna: 'OSA', Celta: 'CEL', Alaves: 'ALA', Elche: 'ELC', Barcelona: 'BAR', Getafe: 'GET', Levante: 'LEV', Malaga: 'MAL', Santander: 'RAC', Vallecano: 'RAY', 'La Coruna': 'DEP', Espanol: 'ESP', Betis: 'BET', 'Real Madrid': 'RMA', Sociedad: 'RSO', Sevilla: 'SEV', Valencia: 'VAL', Villarreal: 'VIL', Villareal: 'VIL' }
-  },
-  D1: {
-    key: 'bundesliga', name: 'Bundesliga',
-    names: { 'Bayern Munich': 'BAY', Dortmund: 'BVB', 'RB Leipzig': 'RBL', Stuttgart: 'VFB', Hoffenheim: 'TSG', Leverkusen: 'B04', Freiburg: 'SCF', 'Ein Frankfurt': 'SGE', Augsburg: 'FCA', Mainz: 'M05', 'Union Berlin': 'FCU', "M'Gladbach": 'BMG', "M'gladbach": 'BMG', Hamburg: 'HSV', 'FC Koln': 'KOE', 'Werder Bremen': 'SVW', 'Schalke 04': 'S04', Elversberg: 'SVE', Paderborn: 'SCP' }
-  },
-  I1: {
-    key: 'seriea', name: 'Serie A',
-    names: { Atalanta: 'ATA', Bologna: 'BOL', Cagliari: 'CAG', Como: 'COM', Fiorentina: 'FIO', Frosinone: 'FRO', Genoa: 'GEN', Inter: 'INT', Juventus: 'JUV', Lazio: 'LAZ', Lecce: 'LEC', Milan: 'MIL', Monza: 'MON', Napoli: 'NAP', Parma: 'PAR', Roma: 'ROM', Sassuolo: 'SAS', Torino: 'TOR', Udinese: 'UDI', Venezia: 'VEN' }
-  },
-  F1: {
-    key: 'ligue1', name: 'Ligue 1',
-    names: { Angers: 'ANG', Auxerre: 'AUX', Brest: 'BRE', 'Le Havre': 'HAC', 'Le Mans': 'LMA', Lens: 'RCL', Lille: 'LIL', Lorient: 'FCL', Lyon: 'OL', Marseille: 'OM', Monaco: 'ASM', Nice: 'NIC', 'Paris FC': 'PFC', 'Paris SG': 'PSG', Rennes: 'REN', Strasbourg: 'STR', Toulouse: 'TFC', Troyes: 'EST' },
-    curtailed: { '1920': 279 }                         // the season was stopped in March 2020
-  }
-};
-const CURRENT = '2627';                                 // the season in progress is used as it stands
 const pad = n => String(n).padStart(2, '0');
-const SEASONS = [];
-for (let y = 93; y <= 99; y++) SEASONS.push(pad(y) + pad(y + 1));
-for (let y = 0; y <= 26; y++) SEASONS.push(pad(y) + pad(y + 1));
+const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+const CURRENT = '2627';                                 // the league season in progress is used as it stands
+const seasons = [];
+for (let y = 93; y <= 99; y++) seasons.push(pad(y) + pad(y + 1));
+for (let y = 0; y <= 26; y++) seasons.push(pad(y) + pad(y + 1));
 const seasonLabel = s => (+s.slice(0, 2) >= 93 ? '19' : '20') + s.slice(0, 2) + '–' + s.slice(2);
+const FRIENDLY = /friendly|testimonial|benefit|exhibition|trial|champions cup|emirates cup|audi cup|telekom cup|florida cup|summer tour|indoor/i;
+const normName = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 function parseCsv(text) {
   const rows = [];
@@ -83,36 +65,171 @@ function parseCsv(text) {
 function isoDate(s) {
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s || '');
   if (m) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
-  m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(s || '');          // football-data.co.uk: 14/08/93 or 14/08/1993
-  if (!m) return null;
-  let y = +m[3];
-  if (y < 100) y += y < 30 ? 2000 : 1900;
-  const mo = +m[2], d = +m[1];
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-  return y + '-' + pad(mo) + '-' + pad(d);
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(s || '');          // 14/08/93, 14/08/1993
+  if (m) {
+    let y = +m[3];
+    if (y < 100) y += y < 30 ? 2000 : 1900;
+    const mo = +m[2], d = +m[1];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    return y + '-' + pad(mo) + '-' + pad(d);
+  }
+  m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$/.exec(s || '');        // 11 Nov 1893
+  if (m && MONTHS[m[2]]) return m[3] + '-' + pad(MONTHS[m[2]]) + '-' + pad(+m[1]);
+  return null;
 }
+const decode = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ');
+const text = s => decode(String(s).replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 
-// record of the matches between two teams; ids in alphabetical order
-function newRecord(a, b, source) {
-  return { s: source, p: 0, w: [0, 0], d: 0, g: [0, 0], y: [9999, 0], l: null, k: [] };
-}
-function addMatch(rec, a, b, date, home, hg, ag, extra) {
-  const hi = home === a ? 0 : 1, ai = 1 - hi, year = +date.slice(0, 4);
+// The record of the matches between two teams, a and b, the ids in alphabetical order.
+// addResult takes the goals of a and of b, the team at home (0 = a, 1 = b, -1 = not known)
+// and whether the match counts (a friendly does not). winner is the team that won a
+// shoot-out when the goals are level.
+function newRecord(source) { return { s: source, p: 0, w: [0, 0], d: 0, g: [0, 0], f: null, l: null }; }
+function addResult(rec, date, ga, gb, competition, home, note, counts, winner) {
+  if (!rec.f || date < rec.f[0]) rec.f = [date, competition];
+  if (!counts) return;
   rec.p++;
-  if (hg > ag) rec.w[hi]++; else if (hg < ag) rec.w[ai]++; else rec.d++;
-  rec.g[hi] += hg; rec.g[ai] += ag;
-  if (year < rec.y[0]) rec.y[0] = year;
-  if (year > rec.y[1]) rec.y[1] = year;
-  if (!rec.l || date >= rec.l[0]) rec.l = [date, hi, hg, ag].concat(extra || []);
+  const w = winner === undefined || winner < 0 ? (ga > gb ? 0 : ga < gb ? 1 : -1) : winner;
+  if (w === 0) rec.w[0]++; else if (w === 1) rec.w[1]++; else rec.d++;
+  rec.g[0] += ga; rec.g[1] += gb;
+  if (!rec.l || date >= rec.l.date) rec.l = { date, home, hg: home === 1 ? gb : ga, ag: home === 1 ? ga : gb, competition, note: note || '' };
 }
-const pairKey = (a, b) => [a, b].sort().join('-');
-const norm = s => fold(s).replace(/[^a-z0-9]/g, '');
-const tokens = s => fold(s).split(/[^a-z0-9]+/).filter(t => t.length >= 4);
+const put = (map, key, rec) => { if (!map.has(key)) map.set(key, rec); return map.get(key); };
+const range = (records, first, last, date) => { if (date < first) first = date; if (date > last) last = date; return [first, last]; };
 
+/* ---------- international matches ---------- */
+function readNations() {
+  const byName = {};
+  datasets.nations.nodes.forEach(n => { byName[n.full] = n.id; });
+  const rows = parseCsv(fs.readFileSync(path.join(dir, 'results.csv'), 'utf8'));
+  const H = rows[0] || [], col = n => H.indexOf(n);
+  const id = col('date'), ih = col('home_team'), ia = col('away_team'), ig = col('home_score'), it = col('away_score'), ito = col('tournament'), ine = col('neutral');
+  if ([id, ih, ia, ig, it].some(i => i < 0)) throw new Error('results.csv: columns missing');
+  const records = new Map(), seen = new Set();
+  let matches = 0, first = '9999-99-99', last = '0000-00-00', bad = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r[ih] && !r[ia]) continue;
+    const hg = parseInt(r[ig], 10), ag = parseInt(r[it], 10), date = isoDate(r[id]);
+    if (!r[ih] || !r[ia] || !(hg >= 0) || !(ag >= 0) || !date) { bad++; continue; }
+    matches++;
+    [first, last] = range(records, first, last, date);
+    const h = byName[r[ih]], a = byName[r[ia]];
+    if (h) seen.add(r[ih]);
+    if (a) seen.add(r[ia]);
+    if (!h || !a || h === a) continue;
+    const key = pairKey(h, a), [x, y] = key.split('-'), neutral = /^true$/i.test(r[ine] || '');
+    addResult(put(records, key, newRecord('INT')), date, h === x ? hg : ag, h === x ? ag : hg, r[ito] || '', h === x ? 0 : 1, neutral ? 'neutral venue' : '', true);
+  }
+  if (bad) throw new Error('results.csv: ' + bad + ' unreadable rows');
+  const missing = Object.keys(byName).filter(n => !seen.has(n));
+  if (missing.length) throw new Error('results.csv: no matches for ' + missing.join(', '));
+  return { records, matches, first, last };
+}
+
+/* ---------- English clubs: 11v11.com, the record of the first club against the second ---------- */
+function read11v11() {
+  const names = ALL_COMPETITIONS.epl.names, records = new Map(), problems = [], competitions = new Set(), friendlies = new Set();
+  let matches = 0, first = '9999-99-99', last = '0000-00-00', missing = 0, skipped = 0, shootouts = 0;
+  pairings('epl').forEach(p => {
+    const file = path.join(dir, '11v11', p.key + '.html');
+    if (!fs.existsSync(file)) { missing++; return; }
+    const html = fs.readFileSync(file, 'utf8');
+    const [x, y] = p.key.split('-'), nx = normName(names[x]), ny = normName(names[y]);
+    const title = /<title>([^<]*)<\/title>/.exec(html);
+    if (!title || text(title[1]) !== names[x] + ' football club: record v ' + names[y]) { problems.push(p.key + ': the page is "' + (title ? text(title[1]) : 'no title') + '"'); return; }
+    const rec = newRecord('11V'), listed = { p: 0, w: [0, 0], d: 0, level: 0 };
+    let summary = null;
+    (html.match(/<table[\s\S]*?<\/table>/gi) || []).forEach(t => {
+      (t.match(/<tr[\s\S]*?<\/tr>/gi) || []).forEach(r => {
+        const cells = (r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(c => text(c));
+        if (cells.length === 2 && /^Games (won|drawn|lost):$/.test(cells[0])) { summary = summary || {}; summary[cells[0].slice(6, -1)] = +cells[1]; }
+        if (cells.length < 5 || !isoDate(cells[0])) return;
+        const date = isoDate(cells[0]), m = /^(\d+)-(\d+)(.*)$/.exec(cells[3]);
+        if (!m) { problems.push(p.key + ': unreadable score "' + cells[3] + '" on ' + cells[0]); return; }
+        const hg = +m[1], ag = +m[2], res = cells[2];
+        let ga, gb, note = '';                             // the page is the record of x, so W means x won
+        if (hg === ag) {
+          if (res !== 'D' && res !== 'W' && res !== 'L') { problems.push(p.key + ': result "' + res + '" on ' + cells[0]); return; }
+          ga = gb = hg; listed.level++;
+          if (res !== 'D') { note = (res === 'W' ? names[x] : names[y]) + ' won on penalties'; shootouts++; }   // a tie decided on penalties: a draw
+        } else if (res === 'W') { ga = Math.max(hg, ag); gb = Math.min(hg, ag); }
+        else if (res === 'L') { ga = Math.min(hg, ag); gb = Math.max(hg, ag); }
+        else { problems.push(p.key + ': result "' + res + '" does not fit the score ' + cells[3] + ' on ' + cells[0]); return; }
+        const homeText = normName(cells[1].split(' v ')[0]);
+        const home = homeText.includes(nx) || nx.includes(homeText) ? 0 : homeText.includes(ny) || ny.includes(homeText) ? 1 : -1;
+        competitions.add(cells[4]);
+        listed.p++; if (ga > gb) listed.w[0]++; else if (ga < gb) listed.w[1]++; else listed.d++;
+        addResult(rec, date, ga, gb, cells[4], home, note, true);
+      });
+    });
+    // The page's own summary is the cross-check. It gives ties decided on penalties to the winner of the
+    // shoot-out, so it can show more wins and fewer draws than the match list, but nothing else may differ.
+    if (!summary || !Number.isInteger(summary.won) || !Number.isInteger(summary.drawn) || !Number.isInteger(summary.lost)) problems.push(p.key + ': no summary on the page');
+    else {
+      const total = summary.won + summary.drawn + summary.lost, extra = summary.won - listed.w[0] + summary.lost - listed.w[1];
+      if (total !== listed.p || summary.won < listed.w[0] || summary.lost < listed.w[1] || summary.drawn > listed.d || extra > listed.level) problems.push(p.key + ': the list has ' + listed.w[0] + '/' + listed.d + '/' + listed.w[1] + ' (' + listed.p + ' matches), the summary says ' + summary.won + '/' + summary.drawn + '/' + summary.lost);
+    }
+    if (!rec.p) { problems.push(p.key + ': no match counted'); return; }
+    if (rec.l && rec.l.home < 0) problems.push(p.key + ': cannot tell who was at home in the last match ("' + rec.l.date + '")');
+    records.set(p.key, rec);
+    matches += rec.p;
+    [first, last] = range(records, first, last, rec.f[0]);
+    [first, last] = range(records, first, last, rec.l.date);
+  });
+  return { records, matches, first, last, missing, skipped, shootouts, problems, competitions: Array.from(competitions).sort(), friendlies: Array.from(friendlies).sort() };
+}
+
+/* ---------- other clubs: Transfermarkt, every match between two clubs ---------- */
+function readTransfermarkt() {
+  const byLeague = {}, problems = [], competitions = new Set(), friendlies = new Set(), suffixes = new Set();
+  let matches = 0, first = '9999-99-99', last = '0000-00-00', missing = 0, skipped = 0, pens = 0, pensUnknown = 0, repeated = 0;
+  Object.keys(ALL_COMPETITIONS).filter(k => ALL_COMPETITIONS[k].source === 'TM').forEach(league => {
+    const records = new Map();
+    byLeague[league] = records;
+    pairings(league).forEach(p => {
+      const file = path.join(dir, 'tm', league, p.key + '.json');
+      if (!fs.existsSync(file)) { missing++; return; }
+      const data = JSON.parse(fs.readFileSync(file, 'utf8')), rec = newRecord('TM'), [x, y] = p.key.split('-');
+      if (data.a !== x || data.b !== y) { problems.push(league + ' ' + p.key + ': the file is for ' + data.a + '-' + data.b); return; }
+      const seen = new Set();
+      data.rows.forEach(r => {
+        const m = /^(\d+):(\d+)(.*)$/.exec(r.result || ''), date = isoDate(r.date);
+        if (!m || !date) return;                            // a fixture that has not been played
+        const k = [r.season, r.competition, r.round, r.venue, r.date, r.result].join('|');
+        if (seen.has(k)) { repeated++; return; }
+        seen.add(k);
+        const suffix = m[3].trim();
+        if (suffix) suffixes.add(suffix);
+        let hg = +m[1], ag = +m[2], note = '';
+        if (/on pens/i.test(suffix)) {                      // the shoot-out score is shown, not the score of the match
+          pens++;
+          const s = /^(\d+):(\d+)$/.exec(r.score || '');
+          if (s) { hg = +s[1]; ag = +s[2]; } else { hg = ag = 0; pensUnknown++; rec.u = (rec.u || 0) + 1; }   // the site gives no score for these
+          note = m[1] + '–' + m[2] + ' pens';
+        } else if (/aet/i.test(suffix)) note = 'after extra time';
+        const friendly = FRIENDLY.test(r.competition || '');
+        if (friendly) { friendlies.add(r.competition); skipped++; }
+        competitions.add(r.competition);
+        const away = r.venue === 'A';
+        addResult(rec, date, away ? ag : hg, away ? hg : ag, r.competition || '', away ? 1 : 0, note, !friendly);   // a tie decided on penalties stays a draw
+      });
+      if (!rec.p) { problems.push(league + ' ' + p.key + ': no match counted'); return; }
+      if (rec.d * 2 > rec.p) problems.push(league + ' ' + p.key + ': ' + rec.d + ' draws in ' + rec.p + ' matches, check the results');
+      records.set(p.key, rec);
+      matches += rec.p;
+      [first, last] = range(records, first, last, rec.f[0]);
+      [first, last] = range(records, first, last, rec.l.date);
+    });
+  });
+  return { byLeague, matches, first, last, missing, skipped, pens, pensUnknown, repeated, problems, competitions: Array.from(competitions).sort(), friendlies: Array.from(friendlies).sort(), suffixes: Array.from(suffixes).sort() };
+}
+
+/* ---------- league matches since 1993-94: football-data.co.uk (fallback) ---------- */
 function readLeague(code, cfg) {
   const records = new Map(), seenNames = new Set(), unmapped = new Set(), skipped = [];
-  let matches = 0, first = '9999', last = '0000';
-  for (const s of SEASONS) {
+  let matches = 0, first = '9999-99-99', last = '0000-00-00';
+  for (const s of seasons) {
     const file = path.join(dir, 'fd', code, s + '.csv');
     if (!fs.existsSync(file)) { skipped.push(s + ' (no file)'); continue; }
     const rows = parseCsv(fs.readFileSync(file, 'utf8'));
@@ -147,110 +264,75 @@ function readLeague(code, cfg) {
     games.forEach(g => {
       const h = cfg.names[g[1]], a = cfg.names[g[2]];
       if (!h || !a) return;
-      const key = pairKey(h, a), rec = records.get(key) || newRecord(h, a, code);
-      addMatch(rec, key.split('-')[0], key.split('-')[1], g[0], h, g[3], g[4]);
-      records.set(key, rec);
+      const key = pairKey(h, a), [x, y] = key.split('-');
+      addResult(put(records, key, newRecord(code)), g[0], h === x ? g[3] : g[4], h === x ? g[4] : g[3], cfg.name, h === x ? 0 : 1, '', true);
     });
     matches += games.length;
-    games.forEach(g => { if (g[0] < first) first = g[0]; if (g[0] > last) last = g[0]; });
+    games.forEach(g => { [first, last] = range(records, first, last, g[0]); });
   }
   // the name list must match the files exactly: no stale alias, no spelling that was missed
   const stale = Object.keys(cfg.names).filter(n => !seenNames.has(n));
   if (stale.length) throw new Error(code + ': name not in any season file: ' + stale.join(', '));
   const byNorm = {}, byToken = {};
+  const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const tokens = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length >= 4);
   Object.keys(cfg.names).forEach(n => { byNorm[norm(n)] = n; tokens(n).forEach(t => { (byToken[t] = byToken[t] || []).push(n); }); });
   const missed = Array.from(unmapped).filter(n => byNorm[norm(n)] || tokens(n).some(t => byToken[t]));
   if (missed.length) console.warn('  check these ' + code + ' names are not one of ours: ' + missed.join(', '));
   return { records, matches, first, last, skipped };
 }
 
-function readNations() {
-  const ds = datasets.nations, byName = {};
-  ds.nodes.forEach(n => { byName[n.full] = n.id; });
-  const rows = parseCsv(fs.readFileSync(path.join(dir, 'results.csv'), 'utf8'));
-  const H = rows[0] || [], col = n => H.indexOf(n);
-  const id = col('date'), ih = col('home_team'), ia = col('away_team'), ig = col('home_score'), it = col('away_score'), ito = col('tournament');
-  if ([id, ih, ia, ig, it].some(i => i < 0)) throw new Error('results.csv: columns missing');
-  const records = new Map(), seen = new Set();
-  let matches = 0, first = '9999', last = '0000', bad = 0;
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (!r[ih] && !r[ia]) continue;
-    const hg = parseInt(r[ig], 10), ag = parseInt(r[it], 10), date = isoDate(r[id]);
-    if (!r[ih] || !r[ia] || !(hg >= 0) || !(ag >= 0) || !date) { bad++; continue; }
-    matches++;
-    if (date < first) first = date;
-    if (date > last) last = date;
-    const h = byName[r[ih]], a = byName[r[ia]];
-    if (h) seen.add(r[ih]);
-    if (a) seen.add(r[ia]);
-    if (!h || !a || h === a) continue;
-    const key = pairKey(h, a), rec = records.get(key) || newRecord(h, a, 'INT');
-    addMatch(rec, key.split('-')[0], key.split('-')[1], date, h, hg, ag, [r[ito] || '']);
-    records.set(key, rec);
-  }
-  if (bad) throw new Error('results.csv: ' + bad + ' unreadable rows');
-  const missing = Object.keys(byName).filter(n => !seen.has(n));
-  if (missing.length) throw new Error('results.csv: no matches for ' + missing.join(', '));
-  return { records, matches, first, last, skipped: [] };
-}
-
 /* ---------- read the sources ---------- */
-const leagueRecords = {};
-Object.keys(LEAGUES).forEach(code => { leagueRecords[code] = readLeague(code, LEAGUES[code]); });
 const nations = readNations();
+const england = read11v11();
+const europe = readTransfermarkt();
+const leagues = {};
+Object.keys(LEAGUES).forEach(code => { leagues[code] = readLeague(code, LEAGUES[code]); });
+const allComp = Object.assign({ epl: england.records }, europe.byLeague);
+const codeOfLeague = {};
+Object.keys(LEAGUES).forEach(code => { codeOfLeague[LEAGUES[code].key] = code; });
 
 /* ---------- which record belongs to which rivalry ---------- */
-const leagueOf = {};                                   // club key -> league code, from the league datasets
-const codeOfDataset = {};
-Object.keys(LEAGUES).forEach(code => {
-  datasets[LEAGUES[code].key].nodes.forEach(n => { leagueOf[clubKey(n)] = code; });
-  codeOfDataset[LEAGUES[code].key] = code;
-});
-
 const out = { club: {}, nation: {} };
-const coverage = {};
-Object.keys(datasets).forEach(key => {
-  const ds = datasets[key], have = new Set(), byId = {};
-  ds.nodes.forEach(n => { byId[n.id] = n; });
-  ds.links.forEach(l => {
-    let code = null;
-    if (ds.nation) code = 'INT';
-    else if (codeOfDataset[key]) code = codeOfDataset[key];
-    else if (key === 'world') {                       // two clubs of the same league, matched by club and not by id
-      const ca = leagueOf[clubKey(byId[l.a])], cb = leagueOf[clubKey(byId[l.b])];
-      if (ca && ca === cb) code = ca;
+const coverage = {}, fallbacks = [];
+rivalries.forEach(r => {
+  if (!r.league) return;
+  const key = pairKey(r.a, r.b);
+  let rec = null;
+  if (r.league === 'nations') rec = nations.records.get(key);
+  else {
+    rec = (allComp[r.league] || new Map()).get(key);
+    if ((!rec || !rec.p) && codeOfLeague[r.league]) {      // not on the all-competitions site: the league record since 1993
+      rec = leagues[codeOfLeague[r.league]].records.get(key);
+      if (rec && rec.p) fallbacks.push(r.dataset + ' ' + key);
     }
-    if (!code) return;
-    const bucket = code === 'INT' ? out.nation : out.club, k = pairKey(l.a, l.b);
-    const rec = (code === 'INT' ? nations.records : leagueRecords[code].records).get(k);
-    if (!rec || !rec.p) return;
-    if (bucket[k] && bucket[k].s !== rec.s) throw new Error('two sources for ' + k + ' in ' + key);
-    if (!bucket[k]) bucket[k] = Object.assign({}, rec, { k: [] });
-    if (!bucket[k].k.includes(key)) bucket[k].k.push(key);
-    have.add(k);
-  });
-  coverage[key] = have.size + '/' + ds.links.length;
+  }
+  if (!rec || !rec.p) return;
+  const bucket = r.league === 'nations' ? out.nation : out.club;
+  if (bucket[key] && (bucket[key].s !== rec.s || bucket[key].p !== rec.p || bucket[key].f[0] !== rec.f[0])) throw new Error('two different records for ' + key + ' in ' + r.dataset);
+  if (!bucket[key]) bucket[key] = Object.assign({}, rec, { k: [] });
+  if (!bucket[key].k.includes(r.dataset)) bucket[key].k.push(r.dataset);
+  coverage[r.dataset] = (coverage[r.dataset] || 0) + 1;
 });
+const total = {};
+Object.keys(datasets).forEach(k => { total[k] = datasets[k].links.length; });
 
 /* ---------- sources ---------- */
 const sources = {};
+sources.INT = { name: 'International', text: 'International matches, ' + nations.first.slice(0, 4) + ' to ' + nations.last.slice(0, 4), by: 'martj42/international_results', all: true, asOf: nations.last };
+sources['11V'] = { name: 'English clubs', text: 'All competitions', by: '11v11', all: true, pens: true, asOf: england.last };
+sources.TM = { name: 'Club matches', text: 'All competitions', by: 'Transfermarkt', all: true, pens: true, asOf: europe.last };
 Object.keys(LEAGUES).forEach(code => {
-  const r = leagueRecords[code], used = SEASONS.filter(s => !r.skipped.some(x => x.startsWith(s)));
-  const firstSeason = used[0], lastSeason = used[used.length - 1];
+  const r = leagues[code], used = seasons.filter(s => !r.skipped.some(x => x.startsWith(s)));
   sources[code] = {
     name: LEAGUES[code].name,
-    text: LEAGUES[code].name + ' matches, ' + seasonLabel(firstSeason) + ' to ' + seasonLabel(lastSeason) + (r.skipped.length ? ' (no data for ' + r.skipped.map(x => seasonLabel(x.slice(0, 4))).join(', ') + ')' : ''),
-    by: 'football-data.co.uk',
-    from: +r.first.slice(0, 4), to: +r.last.slice(0, 4), asOf: r.last
+    text: LEAGUES[code].name + ' matches, ' + seasonLabel(used[0]) + ' to ' + seasonLabel(used[used.length - 1]) + (r.skipped.length ? ' (no data for ' + r.skipped.map(x => seasonLabel(x.slice(0, 4))).join(', ') + ')' : ''),
+    by: 'football-data.co.uk', all: false, asOf: r.last
   };
 });
-sources.INT = {
-  name: 'International',
-  text: 'International matches, ' + nations.first.slice(0, 4) + ' to ' + nations.last.slice(0, 4),
-  by: 'martj42/international_results',
-  from: +nations.first.slice(0, 4), to: +nations.last.slice(0, 4), asOf: nations.last
-};
+// a source that is not used by any record is not shipped
+const usedSources = new Set(Object.keys(out.club).map(k => out.club[k].s).concat(Object.keys(out.nation).map(k => out.nation[k].s)));
+Object.keys(sources).forEach(code => { if (!usedSources.has(code)) delete sources[code]; });
 
 /* ---------- write ---------- */
 const j = v => JSON.stringify(v);
@@ -259,33 +341,44 @@ lines.push('/*');
 lines.push(' * Head-to-head records for the rivalries of the page. Generated by tools/build-h2h.js; do not edit by hand.');
 lines.push(' *');
 lines.push(' * Records: s = source (see sources), p = matches played, w = wins of the two teams (ids in alphabetical');
-lines.push(' * order), d = draws, g = goals of the two teams, y = first and last year with a match, l = last match');
-lines.push(' * [date, team at home (0 or 1), home goals, away goals, tournament], k = datasets that show the record.');
+lines.push(' * order), d = draws, g = goals of the two teams, f = first meeting [date, competition], l = last meeting');
+lines.push(' * [date, team at home (0 or 1), home goals, away goals, competition, note], k = datasets that show the record,');
+lines.push(' * u = matches whose score the source does not give (their goals are not in g).');
+lines.push(' * A source with all = true covers every competition, so f is the first meeting ever.');
 lines.push(' */');
 lines.push('module.exports = {');
 lines.push('  sources: {');
 Object.keys(sources).forEach(code => {
   const s = sources[code];
-  lines.push('    ' + j(code) + ': { name: ' + j(s.name) + ', text: ' + j(s.text) + ', by: ' + j(s.by) + ', from: ' + s.from + ', to: ' + s.to + ', asOf: ' + j(s.asOf) + ' },');
+  lines.push('    ' + j(code) + ': { name: ' + j(s.name) + ', text: ' + j(s.text) + ', by: ' + j(s.by) + ', all: ' + s.all + (s.pens ? ', pens: true' : '') + ', asOf: ' + j(s.asOf) + ' },');
 });
 lines.push('  },');
 ['club', 'nation'].forEach((bucket, bi) => {
   lines.push('  ' + bucket + ': {');
   Object.keys(out[bucket]).sort().forEach(k => {
-    const r = out[bucket][k];
-    lines.push('    ' + j(k) + ': { s: ' + j(r.s) + ', p: ' + r.p + ', w: ' + j(r.w) + ', d: ' + r.d + ', g: ' + j(r.g) + ', y: ' + j(r.y) + ', l: ' + j(r.l) + ', k: ' + j(r.k) + ' },');
+    const r = out[bucket][k], l = r.l && r.l.home >= 0 ? [r.l.date, r.l.home, r.l.hg, r.l.ag, r.l.competition].concat(r.l.note ? [r.l.note] : []) : null;
+    lines.push('    ' + j(k) + ': { s: ' + j(r.s) + ', p: ' + r.p + ', w: ' + j(r.w) + ', d: ' + r.d + ', g: ' + j(r.g) + ', f: ' + j(r.f) + ', l: ' + j(l) + ', k: ' + j(r.k) + (r.u ? ', u: ' + r.u : '') + ' },');
   });
   lines.push('  }' + (bi ? '' : ','));
 });
 lines.push('};');
-const text = lines.join('\n') + '\n';
-fs.writeFileSync(path.join(__dirname, '..', 'src', 'h2h.js'), text);
+const outText = lines.join('\n') + '\n';
+fs.writeFileSync(path.join(__dirname, '..', 'src', 'h2h.js'), outText);
 
 const count = Object.keys(out.club).length + Object.keys(out.nation).length;
-console.log('src/h2h.js written: ' + Buffer.byteLength(text) + ' bytes, ' + count + ' records.');
+console.log('src/h2h.js written: ' + Buffer.byteLength(outText) + ' bytes, ' + count + ' records.');
+console.log('  INT  ' + String(nations.matches).padStart(6) + ' matches, ' + nations.first + ' to ' + nations.last);
+console.log('  11V  ' + String(england.matches).padStart(6) + ' matches, ' + england.first + ' to ' + england.last + (england.missing ? ', ' + england.missing + ' pairings not downloaded' : '') + (england.skipped ? ', ' + england.skipped + ' friendlies left out' : ''));
+console.log('  TM   ' + String(europe.matches).padStart(6) + ' matches, ' + europe.first + ' to ' + europe.last + (europe.missing ? ', ' + europe.missing + ' pairings not downloaded' : '') + (europe.skipped ? ', ' + europe.skipped + ' friendlies left out' : '') + (europe.repeated ? ', ' + europe.repeated + ' repeated rows dropped' : ''));
+console.log('       penalty shoot-outs counted as draws: ' + europe.pens + ' on Transfermarkt' + (europe.pensUnknown ? ' (' + europe.pensUnknown + ' without a score, so no goals)' : '') + '; 11v11 pages mark ' + england.shootouts + ' of theirs as wins');
 Object.keys(LEAGUES).forEach(code => {
-  const r = leagueRecords[code];
-  console.log('  ' + code.padEnd(3) + ' ' + String(r.matches).padStart(6) + ' matches, ' + r.first + ' to ' + r.last + (r.skipped.length ? ', skipped: ' + r.skipped.join('; ') : ''));
+  const r = leagues[code];
+  console.log('  ' + code.padEnd(4) + ' ' + String(r.matches).padStart(6) + ' matches, ' + r.first + ' to ' + r.last + (r.skipped.length ? ', skipped: ' + r.skipped.join('; ') : ''));
 });
-console.log('  INT ' + String(nations.matches).padStart(6) + ' matches, ' + nations.first + ' to ' + nations.last);
-console.log('  rivalries with a record: ' + Object.keys(coverage).map(k => k + ' ' + coverage[k]).join(', '));
+console.log('  competitions, 11v11: ' + england.competitions.join(' | '));
+console.log('  competitions, Transfermarkt: ' + europe.competitions.join(' | '));
+console.log('  result notes, Transfermarkt: ' + europe.suffixes.join(' | '));
+if (england.friendlies.length || europe.friendlies.length) console.log('  friendlies left out: ' + england.friendlies.concat(europe.friendlies).join(' | '));
+england.problems.concat(europe.problems).forEach(p => console.warn('  check ' + p));
+console.log('  rivalries with a record: ' + Object.keys(total).map(k => k + ' ' + (coverage[k] || 0) + '/' + total[k]).join(', '));
+if (fallbacks.length) console.log('  league-only fallback: ' + fallbacks.join(', '));

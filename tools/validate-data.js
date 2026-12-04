@@ -130,7 +130,7 @@ if (!H2H.sources || !H2H.club || !H2H.nation) h2hFail('src/h2h.js must have sour
 else {
   Object.keys(H2H.sources).forEach(code => {
     const s = H2H.sources[code];
-    if (!s || typeof s.name !== 'string' || typeof s.text !== 'string' || typeof s.by !== 'string' || !INT(s.from) || !INT(s.to) || s.from > s.to || !ISO.test(s.asOf || '')) h2hFail('bad source ' + code);
+    if (!s || typeof s.name !== 'string' || typeof s.text !== 'string' || typeof s.by !== 'string' || typeof s.all !== 'boolean' || (s.pens !== undefined && typeof s.pens !== 'boolean') || !ISO.test(s.asOf || '')) h2hFail('bad source ' + code);
   });
   ['club', 'nation'].forEach(bucket => {
     Object.keys(H2H[bucket]).forEach(key => {
@@ -138,10 +138,12 @@ else {
       if (ids.length !== 2 || ids[0] >= ids[1] || ids.some(id => !/^[A-Z0-9]{2,5}$/.test(id))) return h2hFail('bad key ' + key);
       const src = H2H.sources[r.s];
       if (!src) return h2hFail(key + ' has no source');
-      if (!INT(r.p) || r.p < 1 || !Array.isArray(r.w) || r.w.length !== 2 || !r.w.every(INT) || !INT(r.d) || r.w[0] + r.d + r.w[1] !== r.p) return h2hFail(key + ': wins and draws do not add up to the matches played');
-      if (!Array.isArray(r.g) || r.g.length !== 2 || !r.g.every(INT)) return h2hFail(key + ': bad goals');
-      if (!Array.isArray(r.y) || r.y.length !== 2 || !INT(r.y[0]) || !INT(r.y[1]) || r.y[0] > r.y[1] || r.y[0] < src.from || r.y[1] > src.to) return h2hFail(key + ': bad years');
-      if (!Array.isArray(r.l) || r.l.length < 4 || !ISO.test(r.l[0] || '') || r.l[0] < src.from + '-01-01' || r.l[0] > src.asOf || (r.l[1] !== 0 && r.l[1] !== 1) || !INT(r.l[2]) || !INT(r.l[3]) || +r.l[0].slice(0, 4) !== r.y[1]) return h2hFail(key + ': bad last match');
+      if (!INT(r.p) || r.p < 1 || r.p > 2000 || !Array.isArray(r.w) || r.w.length !== 2 || !r.w.every(INT) || !INT(r.d) || r.w[0] + r.d + r.w[1] !== r.p) return h2hFail(key + ': wins and draws do not add up to the matches played');
+      if (!Array.isArray(r.g) || r.g.length !== 2 || !r.g.every(INT) || r.g[0] + r.g[1] > 9 * r.p) return h2hFail(key + ': bad goals');
+      if (!Array.isArray(r.f) || r.f.length !== 2 || !ISO.test(r.f[0] || '') || r.f[0] > src.asOf || typeof r.f[1] !== 'string') return h2hFail(key + ': bad first meeting');
+      if (!src.all && r.f[0] < '1993-01-01') return h2hFail(key + ': a league record cannot start before 1993');
+      if (r.l !== null && (!Array.isArray(r.l) || r.l.length < 5 || r.l.length > 6 || !ISO.test(r.l[0] || '') || r.l[0] < r.f[0] || r.l[0] > src.asOf || (r.l[1] !== 0 && r.l[1] !== 1) || !INT(r.l[2]) || !INT(r.l[3]) || typeof r.l[4] !== 'string' || (r.l[5] !== undefined && typeof r.l[5] !== 'string'))) return h2hFail(key + ': bad last match');
+      if (r.u !== undefined && (!INT(r.u) || r.u < 1 || r.u > r.p)) return h2hFail(key + ': bad count of matches without a score');
       if (!Array.isArray(r.k) || !r.k.length) return h2hFail(key + ' is not shown in any dataset');
       r.k.forEach(k => {
         const ds = datasets.find(d => d.key === k);

@@ -28,7 +28,7 @@ Nine datasets are included:
 2. Pick a competition from the tabs at the top.
 3. Type a team name in the **Team** box (press `/` to jump to it from anywhere). It searches all 206 teams as you type: part of a name, a three-letter code, a city or a competition, with or without accents, and abbreviations such as “man u”. A club that is in more than one competition (Inter Milan, for example, is in both Serie A and World clubs) has a button for each: click the one you want, or use the left and right arrow keys to choose it. The team and its rivals are highlighted, everything else fades, and the side panel lists every rivalry with a short note. Picking a team from another competition switches to it.
 4. Click a team to see its description: national teams show their flag and clubs show a crest in the club’s colours.
-5. Click a line between two teams (or a row in **Biggest rivalries**) to open the rivalry: its story and, where a public match record has it, the head-to-head record of the two teams (played, wins, draws, losses, goals, first and last year, last meeting). The rival list of a team shows the same record on one line.
+5. Click a line between two teams (or a row in **Biggest rivalries**) to open the rivalry: its story and, where a public match record has it, the head-to-head record of the two teams in every competition (played, wins, draws, losses, goals, the year they first met, the last meeting). The rival list of a team shows the same record on one line.
 6. Hover a team or a line to preview it, click to pin it, drag a team to rearrange the picture, scroll or pinch to zoom, drag the background to pan.
 7. Use **Min intensity** and the three colour chips to hide the rivalries you are not interested in.
 8. Switch between the **Force** and **Geography** layouts. Geography draws an outline of the map (the country and its neighbours, or the whole world for the two world lists) and places each team by its stadium, or by its capital city for national teams.
@@ -108,24 +108,33 @@ With nothing selected the panel lists the twelve biggest rivalries, explains how
 
 ### Head-to-head records
 
-Selecting a rivalry shows what the two teams have done against each other: matches played, wins for each side, draws, goals, the first and last year they met and the score of the last meeting. The rival list of a selected team shows the same record on one line, from that team’s point of view.
+Selecting a rivalry shows what the two teams have done against each other in every competition: matches played, wins for each side, draws, goals, the year and date of their first meeting and the score of their last meeting. The rival list of a selected team shows the same record on one line, from that team’s point of view, and the tooltip of a line shows it with the year of the first meeting.
 
 The records are computed by `tools/build-h2h.js` from public match results and stored in `src/h2h.js`:
 
 | Source | Covers | Used for |
 | --- | --- | --- |
-| [football-data.co.uk](https://www.football-data.co.uk): top division of England, Spain, Germany, Italy and France | League matches, 1993–94 to 2026–27 | The five European leagues, and World clubs pairs from the same league |
+| [11v11](https://www.11v11.com): the page of each English club with its record against the other | Every competition, league and cup and Europe, back to the 19th century | Premier League, and World clubs pairs from the same league |
+| [Transfermarkt](https://www.transfermarkt.com): the match list of each pair of clubs | Every competition, from the first meeting to today | La Liga, Ligue 1, Bundesliga, Serie A, and World clubs pairs from two different leagues |
 | [martj42/international_results](https://github.com/martj42/international_results) | International matches, 1872 to 2026 | International |
+| [football-data.co.uk](https://www.football-data.co.uk): top division of England, Spain, Germany, Italy and France | League matches, 1993–94 to 2026–27 | Only as a stand-in for a pairing that the two sites above do not have; the panel then says “Premier League only” and gives the years |
 
-Rivalries with a record: Premier League 56 of 57, La Liga 37 of 37, Ligue 1 15 of 16, Bundesliga 21 of 21, Serie A 23 of 23, International 59 of 59, World clubs 49 of 72 (pairs from the same European league). The Argentina and Brazil lists have none, and neither do World clubs pairs from different leagues or from a league outside the five above.
+What is counted:
 
-Only complete competitions are used: every season file is checked to be a full double round robin (the 2019–20 Ligue 1 season, stopped early, is the one exception), and a season that fails the check is left out and named in the source line. Cups, European ties and matches before 1993 are not in the sources, so a club record is its league record since 1993–94, not an all-time record.
+- The matches in the sources’ lists: league, cup and European ties. Neither site lists friendlies.
+- A match is a win, a draw or a loss by its score after extra time. A cup tie decided on penalties is a draw, as in the official record of the match. 11v11 and Transfermarkt give it to the winner of the shoot-out instead, so their own totals can differ by a match or two. Transfermarkt gives no score for a few of those matches, and the panel says so when their goals are missing from the total.
+- For English clubs the match list of the 11v11 page is used, checked against the totals of the page itself.
 
-To refresh the records:
+Rivalries with a record: Premier League 57 of 57, La Liga 37 of 37, Ligue 1 16 of 16, Bundesliga 21 of 21, Serie A 23 of 23, World clubs 69 of 72, International 59 of 59.
+
+Argentina and Brazil have none. Transfermarkt’s lists for those two leagues are partial (they start in 1931 and 1985 and miss cup ties), so they cannot give a first meeting or a full record; the three Portuguese derbies in the World clubs list are left out for the same reason (its lists for them start in 1935).
+
+To refresh the records (the downloaded files are not kept in the repository):
 
 ```sh
+npm install --no-save playwright && npx playwright install chromium   # 11v11 and Transfermarkt answer only a real browser
 node tools/fetch-h2h.js /tmp/h2h-src    # download the public results
-node tools/build-h2h.js /tmp/h2h-src     # regenerate src/h2h.js
+node tools/build-h2h.js /tmp/h2h-src    # regenerate src/h2h.js
 ```
 
 ### Export
@@ -152,6 +161,7 @@ src/map.js            simplified country outlines for the Geography layout (gene
 src/h2h.js            head-to-head records of the rivalries (generated)
 tools/build.js        inlines src/ into index.html
 tools/build-map.js    regenerates src/map.js from Natural Earth (only needed to change the map)
+tools/h2h-config.js   which source covers which rivalry, and the club names the sites use
 tools/fetch-h2h.js    downloads the public match results for the head-to-head records
 tools/build-h2h.js    regenerates src/h2h.js from those results (only needed to refresh the records)
 tools/validate-data.js  data checks
@@ -180,7 +190,7 @@ node tools/smoke-test.js
 - **Intensity is an editorial judgement, not a statistic.** It weighs how deep the animosity runs, how much the fixture matters to fans and how recently the teams have met. Club colours are the primary and secondary kit colours. Please open an issue if you disagree with a weight, a note or a missing rivalry.
 - Only teams in the selected list appear, so famous derbies between a team in the list and a team outside it are missing. Select a team to see those rivals under “Outside the league”.
 - **Map outlines** are from Natural Earth (public domain), simplified and stretched to fit the Geography layout. They are a guide to where the teams are, not a precise map.
-- **Head-to-head records** count only the matches in their two public sources (league matches since 1993–94, international matches since 1872), as described under “Head-to-head records”. They are not all-time records and are not available for every rivalry.
+- **Head-to-head records** are built from the public match lists named under “Head-to-head records” and are only as complete as those lists. They are not available for every rivalry, and a match played after the date in the source line is not in them.
 
 ## Licence
 

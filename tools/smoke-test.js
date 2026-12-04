@@ -143,19 +143,36 @@ const check = (name, ok, extra) => {
   check('clicking a top rivalry selects the rivalry', (await page.textContent('.club-name')).includes(' v ') && (await page.$$eval('#graph .llabel.show', e => e.length)) === 1);
 
   // ---- head-to-head records ----
-  const record = (a, b, key, bucket) => page.evaluate(([a, b, key, bucket]) => {
+  // clicks the line between two teams; drop = true hides their record first, to see that nothing empty is shown
+  const record = (a, b, key, bucket, drop) => page.evaluate(([a, b, key, bucket, drop]) => {
     const pos = id => { const g = [...document.querySelectorAll('#graph .node')].find(g => g.querySelector('.code').textContent === id); const m = g.transform.baseVal.consolidate().matrix; return [m.e, m.f]; };
     const near = (x, y, p) => Math.abs(x - p[0]) < 0.5 && Math.abs(y - p[1]) < 0.5;
     const A = pos(a), B = pos(b);
     const g = [...document.querySelectorAll('#graph .link')].find(g => { const l = g.querySelector('.hit'); const p = [l.x1.baseVal.value, l.y1.baseVal.value], q = [l.x2.baseVal.value, l.y2.baseVal.value]; return (near(p[0], p[1], A) && near(q[0], q[1], B)) || (near(p[0], p[1], B) && near(q[0], q[1], A)); });
+    const r = H2H[bucket][key], saved = r ? JSON.stringify(r) : null;
+    if (drop && r) delete H2H[bucket][key];
     g.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const sec = document.querySelector('#panelBody .h2h'), r = H2H[bucket][key];
-    return { name: document.querySelector('#panelBody .club-name').textContent, has: !!sec, nums: sec ? sec.querySelector('.h2h-nums').textContent : '', facts: sec ? sec.querySelector('.h2h-facts').textContent : '', last: sec ? sec.querySelector('.h2h-last').textContent : '', src: sec ? sec.querySelector('.h2h-src').textContent : '', data: r ? { p: r.p, w: r.w, d: r.d, g: r.g, y: r.y } : null };
-  }, [a, b, key, bucket]);
-  const sameAsData = (rec, a, b, by) => rec.has && rec.data && rec.nums === rec.data.w[0] + a + ' wins' + rec.data.d + 'draws' + rec.data.w[1] + b + ' wins' &&
-    rec.facts === 'Played' + rec.data.p + 'Goals' + rec.data.g[0] + ' – ' + rec.data.g[1] + 'Years' + rec.data.y[0] + '–' + rec.data.y[1] && rec.last.startsWith('Last meeting: ') && rec.src.includes(by);
+    const sec = document.querySelector('#panelBody .h2h'), q = sel => { const e = sec && sec.querySelector(sel); return e ? e.textContent : ''; };
+    if (drop && r) H2H[bucket][key] = JSON.parse(saved);
+    return { name: document.querySelector('#panelBody .club-name').textContent, has: !!sec, scope: q('h2 small'), nums: q('.h2h-nums'), facts: q('.h2h-facts'), first: q('.h2h-first'), last: q('.h2h-last'), src: q('.h2h-src'), note: q('.h2h-note'), data: r ? { p: r.p, w: r.w, d: r.d, g: r.g, f: r.f, s: r.s, u: r.u || 0, all: H2H.sources[r.s].all } : null };
+  }, [a, b, key, bucket, !!drop]);
+  // the panel lists the teams in the order of the line; the data lists them by id
+  const sameAsData = (rec, idA, nameA, idB, nameB, by) => {
+    if (!rec.has || !rec.data) return false;
+    const f = idA < idB ? 0 : 1, d = rec.data;
+    return rec.nums === d.w[f] + nameA + ' wins' + d.d + (d.d === 1 ? 'draw' : 'draws') + d.w[1 - f] + nameB + ' wins' &&
+      rec.facts === 'Played' + d.p + 'Goals' + d.g[f] + ' – ' + d.g[1 - f] + (d.all ? 'First met' : 'Since') + d.f[0].slice(0, 4) &&
+      rec.scope === (d.all ? 'all competitions' : H2H.sources[d.s].name.toLowerCase() + ' only') &&
+      (!d.all || rec.first.startsWith('First meeting: ')) && (!rec.last || rec.last.startsWith('Last meeting: ')) && rec.src.includes(by);
+  };
   let rec = await record('ARS', 'CHE', 'ARS-CHE', 'club');
-  check('Arsenal v Chelsea shows the record from the data', sameAsData(rec, 'Arsenal', 'Chelsea', 'football-data.co.uk'), JSON.stringify(rec));
+  check('Arsenal v Chelsea shows the record from the data', sameAsData(rec, 'ARS', 'Arsenal', 'CHE', 'Chelsea', '11v11'), JSON.stringify(rec));
+  await page.click('#clearSel');
+  rec = await record('ARS', 'MCI', 'ARS-MCI', 'club');
+  check('Arsenal v Manchester City first met in 1893', rec.data && rec.data.f[0] === '1893-11-11' && rec.facts.endsWith('First met1893') && rec.first.includes('1893'), JSON.stringify(rec));
+  await page.click('#clearSel');
+  rec = await record('ARS', 'CHE', 'ARS-CHE', 'club', true);
+  check('a rivalry with no record shows no empty box', rec.name === 'Arsenal v Chelsea' && rec.has === false, JSON.stringify(rec));
   await page.click('#clearSel');
   await page.click('#teamSearch');
   await search('arsenal');
@@ -166,18 +183,30 @@ const check = (name, ok, extra) => {
   await page.click('#panelBody .rival:has(.nm:text-is("Chelsea")) .h2h-mini');
   await page.waitForTimeout(150);
   check('the one-line record opens the rivalry', (await page.textContent('.club-name')) === 'Arsenal v Chelsea' && (await page.$$('#panelBody .h2h')).length === 1);
-  rec = await record('LEE', 'HUL', 'LEE-HUL', 'club');
-  check('a rivalry the source has never seen shows no empty record', rec.has === false && rec.data === null, JSON.stringify(rec));
+  const tip = await page.evaluate(() => {
+    const pos = id => { const g = [...document.querySelectorAll('#graph .node')].find(g => g.querySelector('.code').textContent === id); const m = g.transform.baseVal.consolidate().matrix; return [m.e, m.f]; };
+    const near = (x, y, p) => Math.abs(x - p[0]) < 0.5 && Math.abs(y - p[1]) < 0.5;
+    const A = pos('ARS'), B = pos('CHE');
+    const g = [...document.querySelectorAll('#graph .link')].find(g => { const l = g.querySelector('.hit'); const p = [l.x1.baseVal.value, l.y1.baseVal.value], q = [l.x2.baseVal.value, l.y2.baseVal.value]; return (near(p[0], p[1], A) && near(q[0], q[1], B)) || (near(p[0], p[1], B) && near(q[0], q[1], A)); });
+    g.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, clientX: 500, clientY: 400 }));
+    const t = document.querySelector('#tip');
+    const text = t && !t.hidden ? t.textContent : '';
+    g.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    return text;
+  });
+  check('the line tooltip carries the record and the first meeting', /Arsenal \d+ · \d+ draws · Chelsea \d+/.test(tip) && /All competitions · first met 1907/.test(tip), tip);
   await page.click('#dsTabs .tab[data-key="nations"]');
   await page.waitForTimeout(350);
   rec = await record('ENG', 'GER', 'ENG-GER', 'nation');
-  check('England v Germany shows the record from the data', sameAsData(rec, 'England', 'Germany', 'international_results'), JSON.stringify(rec));
+  check('England v Germany shows the record from the data', sameAsData(rec, 'ENG', 'England', 'GER', 'Germany', 'international_results'), JSON.stringify(rec));
   await page.click('#dsTabs .tab[data-key="world"]');
   await page.waitForTimeout(350);
   rec = await record('RMA', 'BAY', 'BAY-RMA', 'club');
-  check('a cross-league rivalry shows no empty record', rec.name === 'Real Madrid v Bayern Munich' && rec.has === false, JSON.stringify(rec));
+  check('a rivalry between two leagues shows the all-competitions record', rec.name === 'Real Madrid v Bayern Munich' && sameAsData(rec, 'RMA', 'Real Madrid', 'BAY', 'Bayern', 'Transfermarkt'), JSON.stringify(rec));
   rec = await record('RMA', 'BAR', 'BAR-RMA', 'club');
-  check('the same rivalry shows its league record in the world list', sameAsData(rec, 'Barcelona', 'Real Madrid', 'La Liga'), JSON.stringify(rec));
+  const barFirst = rec.name.split(' v ')[0] === 'FC Barcelona';
+  check('the same rivalry shows the same record in the world list', sameAsData(rec, barFirst ? 'BAR' : 'RMA', barFirst ? 'Barcelona' : 'Real Madrid', barFirst ? 'RMA' : 'BAR', barFirst ? 'Real Madrid' : 'Barcelona', 'Transfermarkt') && rec.data.p === 265, JSON.stringify(rec));
+  check('a match whose score the source withholds is declared', rec.data.u === 1 ? rec.note === '1 penalty shoot-out has no score in the source: its goals are not in the total.' : rec.note === '', rec.note);
   await page.click('#dsTabs .tab[data-key="epl"]');
   await page.waitForTimeout(350);
   check('switching competition clears the selection', (await page.$$('.club-name')).length === 0);

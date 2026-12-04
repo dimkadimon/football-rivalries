@@ -702,28 +702,42 @@
     const r = set && set[first.id + '-' + second.id];
     if (!r || r.k.indexOf(ds.key) < 0) return null;
     return {
-      played: r.p, draws: r.d, wins: [r.w[flip], r.w[1 - flip]], goals: [r.g[flip], r.g[1 - flip]], years: r.y,
-      last: { date: r.l[0], home: r.l[1] === flip ? a : b, hg: r.l[2], ag: r.l[3], tournament: r.l[4] || '' },
+      played: r.p, draws: r.d, wins: [r.w[flip], r.w[1 - flip]], goals: [r.g[flip], r.g[1 - flip]], unscored: r.u || 0,
+      first: { date: r.f[0], tournament: r.f[1] || '' },
+      last: r.l ? { date: r.l[0], home: r.l[1] === flip ? a : b, hg: r.l[2], ag: r.l[3], tournament: r.l[4] || '', note: r.l[5] || '' } : null,
       source: H2H.sources[r.s]
     };
   }
   const recordText = (a, b, h) => a.name + ' ' + h.wins[0] + ' · ' + h.draws + (h.draws === 1 ? ' draw · ' : ' draws · ') + b.name + ' ' + h.wins[1];
-  const h2hLine = (a, b) => { const h = h2hOf(a, b); return h ? '<div class="t-rec">' + esc(recordText(a, b, h)) + '</div>' : ''; };
+  // a source with all = true covers every competition; the others are one league since 1993-94
+  const scopeText = h => h.source.all ? 'All competitions' : h.source.name + ' only';
+  const h2hLine = (a, b) => {
+    const h = h2hOf(a, b);
+    if (!h) return '';
+    const extra = h.source.all ? ' · first met ' + h.first.date.slice(0, 4) : '';
+    return '<div class="t-rec">' + esc(recordText(a, b, h)) + '<span>' + esc(scopeText(h) + extra) + '</span></div>';
+  };
 
   // the full record, shown when a rivalry is selected
   function h2hHtml(a, b) {
     const h = h2hOf(a, b);
     if (!h) return '';
     const part = (v, color) => v ? '<i style="flex:' + v + ';background:' + color + '"></i>' : '';
-    const last = h.last, away = last.home === a ? b : a;
-    return '<section class="h2h"><h2>Head to head</h2>' +
+    const all = h.source.all, last = h.last;
+    let html = '<section class="h2h"><h2>Head to head <small>' + esc(scopeText(h).toLowerCase()) + '</small></h2>' +
       '<div class="h2h-bar" role="img" aria-label="' + esc(a.full + ' ' + h.wins[0] + ' wins, ' + h.draws + (h.draws === 1 ? ' draw, ' : ' draws, ') + b.full + ' ' + h.wins[1] + ' wins') + '">' +
         part(h.wins[0], a.color) + part(h.draws, '#64708f') + part(h.wins[1], b.color) + '</div>' +
       '<div class="h2h-nums"><span><b>' + h.wins[0] + '</b>' + esc(a.name) + ' wins</span><span><b>' + h.draws + '</b>' + (h.draws === 1 ? 'draw' : 'draws') + '</span><span><b>' + h.wins[1] + '</b>' + esc(b.name) + ' wins</span></div>' +
       '<dl class="h2h-facts"><div><dt>Played</dt><dd>' + h.played + '</dd></div><div><dt>Goals</dt><dd>' + h.goals[0] + ' – ' + h.goals[1] + '</dd></div>' +
-        '<div><dt>Years</dt><dd>' + (h.years[0] === h.years[1] ? h.years[0] : h.years[0] + '–' + h.years[1]) + '</dd></div></dl>' +
-      '<p class="h2h-last">Last meeting: <b>' + esc(last.home.name) + ' ' + last.hg + '–' + last.ag + ' ' + esc(away.name) + '</b>, ' + fmtDate(last.date) + (last.tournament ? ' (' + esc(last.tournament) + ')' : '') + '</p>' +
-      '<p class="h2h-src">' + esc(h.source.text) + ' · ' + esc(h.source.by) + ' · to ' + fmtDate(h.source.asOf) + '</p></section>';
+        '<div><dt>' + (all ? 'First met' : 'Since') + '</dt><dd>' + h.first.date.slice(0, 4) + '</dd></div></dl>';
+    if (all) html += '<p class="h2h-first">First meeting: <b>' + fmtDate(h.first.date) + '</b>' + (h.first.tournament ? ' (' + esc(h.first.tournament) + ')' : '') + '</p>';
+    if (last) {
+      const away = last.home === a ? b : a, extra = [last.tournament, last.note].filter(Boolean).join(', ');
+      html += '<p class="h2h-last">Last meeting: <b>' + esc(last.home.name) + ' ' + last.hg + '–' + last.ag + ' ' + esc(away.name) + '</b>, ' + fmtDate(last.date) + (extra ? ' (' + esc(extra) + ')' : '') + '</p>';
+    }
+    html += '<p class="h2h-src">' + esc(h.source.text) + ' · ' + esc(h.source.by) + ' · to ' + fmtDate(h.source.asOf) + (h.source.pens ? ' · shoot-outs count as draws' : '') + '</p>';
+    if (h.unscored) html += '<p class="h2h-note">' + h.unscored + (h.unscored === 1 ? ' penalty shoot-out has' : ' penalty shoot-outs have') + ' no score in the source: ' + (h.unscored === 1 ? 'its goals are' : 'their goals are') + ' not in the total.</p>';
+    return html + '</section>';
   }
   // the one-line record in the rival list of a selected team: its own wins, draws and losses against the rival
   function h2hMini(n, other, l) {
@@ -753,7 +767,7 @@
       '<li>Pick a competition above, then type a team name in the <b>Team</b> box (press <b>/</b> to jump to it) to highlight its rivals. A club that is in more than one competition has a button for each.</li>' +
       '<li><b>Force</b> layout: teams repel each other, rivalries pull them together (harder for bigger rivalries), then the picture is fitted to the window.</li>' +
       '<li><b>Geography</b> layout: each team is placed by its stadium, or by its capital city for national teams, on an outline of the map. The outline is schematic, stretched to fit the window, and teams are nudged apart so they do not overlap.</li>' +
-      '<li>Select a rivalry (a line, or a row in <b>Biggest rivalries</b>) for its story and, where a public match record has it, the head-to-head record of the two teams.</li>' +
+      '<li>Select a rivalry (a line, or a row in <b>Biggest rivalries</b>) for its story and, where a public match record has it, the head-to-head record of the two teams: league, cups and European ties, and the year they first met.</li>' +
       '<li><b>Min intensity</b> and the three colour chips hide the rivalries you are not interested in.</li>' +
       '</ul></section>' +
       '<section class="howto"><h2>About this dataset</h2>' + ds.about.map(p => '<p>' + esc(p) + '</p>').join('') +
